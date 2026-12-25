@@ -27,7 +27,7 @@ from freehand.runtime import agent as runtime, progress
 # ---- turns ------------------------------------------------------------------------------------------------------------ #
 def test_a_reply_without_tools_ends_the_turn_and_the_next_message_continues(tmp_path):
     srv = FakeResponses([[say("Hi! What should I do?")],
-                         [call("bash", 2, command="echo hello > hello.txt")], [say("Created hello.txt.")]])
+                         [call("shell", 2, command="echo hello > hello.txt")], [say("Created hello.txt.")]])
     try:
         h = make_session(tmp_path, srv.url, max_turns=None)
         agent = load_runtime(h).Agent(h)
@@ -77,13 +77,13 @@ def test_finish_is_not_a_tool_and_a_reply_ends_the_turn(tmp_path):
         assert agent.submit("go") == ("replied", "all done")
     finally:
         srv.close()
-    assert [t["name"] for t in srv.requests[0]["tools"]] == ["bash"]
+    assert [t["name"] for t in srv.requests[0]["tools"]] == ["shell"]
     outs = [i["output"] for i in transcript(h) if i.get("type") == "function_call_output"]
     assert outs == ["unknown tool finish"]
 
 
 def test_an_interrupt_closes_open_tool_calls_and_tells_the_model(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="echo one"), call("bash", 2, command="echo two")], [say("ok")]])
+    srv = FakeResponses([[call("shell", 1, command="echo one"), call("shell", 2, command="echo two")], [say("ok")]])
 
     def ctrl_c_on_second_tool(kind, data):
         if kind == "tool_start" and data["args"].get("command") == "echo two":
@@ -103,14 +103,14 @@ def test_an_interrupt_closes_open_tool_calls_and_tells_the_model(tmp_path):
     sent = srv.requests[1]["input"]
     calls = {i["call_id"] for i in sent if i.get("type") == "function_call"}
     outputs = {i["call_id"]: i["output"] for i in sent if i.get("type") == "function_call_output"}
-    assert calls == set(outputs) and "interrupted by the user" in outputs["call_bash_2"]
+    assert calls == set(outputs) and "interrupted by the user" in outputs["call_shell_2"]
     assert any("interrupted your previous turn" in t for t in developer_texts(sent))
 
 
 def test_ctrl_c_during_a_command_kills_its_process_group(tmp_path):
     windows = os.name == "nt"       # there a signal sent with os.kill ends the process, and $$ is not a Windows pid
     command = "cat /proc/$$/winpid > pid; sleep 30" if windows else "echo $$ > pid; sleep 30"
-    srv = FakeResponses([[call("bash", 1, command=command)]])
+    srv = FakeResponses([[call("shell", 1, command=command)]])
     try:
         h = make_session(tmp_path, srv.url)
         agent = load_runtime(h).Agent(h)
@@ -255,8 +255,8 @@ def test_renderer_shows_text_commands_output_and_context_edits():
     r("stream", {"event": "response.output_text.delta", "data": {"delta": "Checking "}})
     r("stream", {"event": "response.output_text.delta", "data": {"delta": "the tests."}})
     r("stream", {"event": "response.output_item.done", "data": {}})
-    r("tool_start", {"name": "bash", "args": {"command": "pytest -q", "timeout_s": 600}})
-    r("tool_end", {"name": "bash", "args": {}, "result": "\n".join(f"line {i}" for i in range(20)) + "\n[exit 1, 2.0s]"})
+    r("tool_start", {"name": "shell", "args": {"command": "pytest -q", "timeout_s": 600}})
+    r("tool_end", {"name": "shell", "args": {}, "result": "\n".join(f"line {i}" for i in range(20)) + "\n[exit 1, 2.0s]"})
     r("transcript_edit", {"when": "mid-turn", "before": 40, "after": 12})
     out = buf.getvalue()
     assert " ├─ Checking the tests." in out and " ├─ $ pytest -q · timeout 10m 00s" in out
@@ -274,8 +274,8 @@ def test_live_commands_fold_into_one_summary_line_and_thinking_stays_out():
     r("stream", {"event": "response.reasoning_summary_part.done", "data": {}})
     for cmd, result in [("cd /x && ls -la", "a\n[exit 0, 0.1s]"), ("cat a.txt", "hi\n[exit 0, 0.1s]"),
                         ("pytest -q", "boom\n[exit 1, 2.0s]")]:
-        r("tool_start", {"name": "bash", "args": {"command": cmd}})
-        r("tool_end", {"name": "bash", "args": {"command": cmd}, "result": result})
+        r("tool_start", {"name": "shell", "args": {"command": cmd}})
+        r("tool_end", {"name": "shell", "args": {"command": cmd}, "result": result})
     r("stream", {"event": "response.output_text.delta", "data": {"delta": "Done.\n"}})
     r("stream", {"event": "response.completed", "data": {}})
     out = buf.getvalue()
@@ -321,7 +321,7 @@ def test_repl_sends_a_message_with_context_runs_a_command_and_quits(tmp_path):
 
 
 def test_typing_while_the_model_works_is_delivered_at_its_next_step(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="sleep 1.5; echo slept")], [say("Checked both.")]])
+    srv = FakeResponses([[call("shell", 1, command="sleep 1.5; echo slept")], [say("Checked both.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -344,7 +344,7 @@ def test_typing_while_the_model_works_is_delivered_at_its_next_step(tmp_path):
 
 
 def test_esc_stops_a_running_command_and_the_session_goes_on(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="echo $$ > pid; sleep 30")], [say("Stopped, as you asked.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo $$ > pid; sleep 30")], [say("Stopped, as you asked.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -405,7 +405,7 @@ def test_ctrl_c_cuts_a_model_response_that_is_still_streaming(tmp_path):
 
 
 def test_print_mode_writes_the_summary_to_stdout(tmp_path, monkeypatch, capsys):
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("said hi")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("said hi")]])
     try:
         session.save_setting("api_base", srv.url)
         monkeypatch.chdir(tmp_path)
@@ -437,7 +437,7 @@ def test_replies_render_as_markdown_blocks():
 def test_esc_esc_rewinds_the_conversation_and_the_files_to_before_a_message(tmp_path):
     """Esc Esc on an empty input lists your messages; going back before one restores the
     files and the conversation from it on, and puts the message back in the input."""
-    srv = FakeResponses([[say("one")], [call("bash", 1, command="echo hi > made.txt")], [say("two")]])
+    srv = FakeResponses([[say("one")], [call("shell", 1, command="echo hi > made.txt")], [say("two")]])
     try:
         session.save_setting("api_base", srv.url)
         work = tmp_path / "work"                       # not the folder that holds the sessions

@@ -43,8 +43,8 @@ def test_claude_requests_leave_out_what_the_api_rejects(tmp_path, monkeypatch):
     agent.start()
     agent.items = [
         {"role": "user", "content": [text("task")]},
-        {"role": "assistant", "content": [thinking("plan", "sig-1"), tool_use("bash", 1, command="ls")]},
-        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_bash_1", "content": "a"}]},
+        {"role": "assistant", "content": [thinking("plan", "sig-1"), tool_use("shell", 1, command="ls")]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_shell_1", "content": "a"}]},
         {"role": "system", "content": "[harness] turn 1"},
         {"role": "assistant", "content": [thinking("I'm thinking through", "")]},
         {"role": "user", "content": [text("[harness] turn 2")]},

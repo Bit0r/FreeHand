@@ -22,7 +22,7 @@ def test_markdown_rewinds_before_rendering_even_with_unicode_separators(tmp_path
     a.journal("user", text=f"Discard{separator}this")
     a.journal("assistant", text="Discarded answer")
     a.journal("user", text="Discarded follow-up", queued=True)
-    a.journal("tool_call", tool="bash", args=json.dumps({"command": "echo Discarded"}))
+    a.journal("tool_call", tool="shell", args=json.dumps({"command": "echo Discarded"}))
     a.journal("rewind", users=1)
     a.journal("user", text="Discarded replacement")
     a.journal("rewind", users=1)

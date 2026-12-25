@@ -1970,7 +1970,7 @@
         toast(tr("Saved for new conversations", "已保存，新会话生效"));
       }, "ink");
       body.replaceChildren(disclosure(tr("Commands and network", "命令与网络"),
-        number("bash_timeout_s", tr("Command timeout", "命令超时"), tr("How long one shell command may run",
+        number("shell_timeout_s", tr("Command timeout", "命令超时"), tr("How long one shell command may run",
           "单条 shell 命令的最长运行时间"), "s"),
         number("request_max_retries", tr("Request retries", "请求重试"), tr("When a request fails", "请求失败时")),
         number("stream_max_retries", tr("Reconnects", "重连次数"), tr("When a reply's stream breaks", "回复流中断时")),
@@ -2137,7 +2137,7 @@
       values.auth || "auto");
       authentication.setAttribute("aria-label", "Authentication");
       const fields = {};
-      const numbers = new Set(["bash_timeout_s", "retry_budget_s", "request_max_retries", "stream_max_retries",
+      const numbers = new Set(["shell_timeout_s", "retry_budget_s", "request_max_retries", "stream_max_retries",
         "stream_idle_timeout_ms", "context_window", "max_output_tokens"]);
       const defaults = { request_max_retries: 4, stream_max_retries: 5, stream_idle_timeout_ms: 300000 };
       let network = values.unbounded_connection_retries ?? true;

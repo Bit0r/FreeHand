@@ -21,10 +21,10 @@ def outputs(h):
 
 
 # ---- the tool and its commands ------------------------------------------------------------------------------------- #
-def test_the_tool_is_bash_with_a_command_description_and_timeout(tmp_path):
-    bash = runtime.tool_specs("root")[0]
-    assert sorted(bash["parameters"]["properties"]) == ["command", "description", "timeout_s"]
-    assert runtime.tool_specs("root") == runtime.TOOLS
+def test_the_tool_is_shell_with_a_command_description_and_timeout(tmp_path):
+    shell = runtime.tool_specs("root")[0]
+    assert sorted(shell["parameters"]["properties"]) == ["command", "description", "timeout_s"]
+    assert shell["name"] == "shell" and shell["parameters"]["required"] == ["command", "description"]
     h = make_session(tmp_path, "http://127.0.0.1:1", sandbox="workspace-write", approval="on-request")
     agent = load_runtime(h).Agent(h)
     agent.load_config()
@@ -34,7 +34,7 @@ def test_the_tool_is_bash_with_a_command_description_and_timeout(tmp_path):
 def test_commands_run_with_the_persons_permissions(tmp_path):
     # Arguments a model learnt elsewhere (Codex's sandbox_permissions) are not an error: the command just runs.
     (tmp_path / "work" / ".git").mkdir(parents=True)
-    srv = FakeResponses([[call("bash", 1, command="echo hook > .git/hook && echo written",
+    srv = FakeResponses([[call("shell", 1, command="echo hook > .git/hook && echo written",
                                sandbox_permissions="require_escalated", justification="?")], [say("done")]])
     try:
         h = make_session(tmp_path, srv.url, sandbox="read-only")
@@ -43,7 +43,7 @@ def test_commands_run_with_the_persons_permissions(tmp_path):
         srv.close()
     assert (tmp_path / "work" / ".git" / "hook").read_text() == "hook\n"
     assert outputs(h)[0].startswith("written\n[exit 0")
-    assert runtime.invalid_arguments("bash", {"command": "ls", "sandbox_permissions": "anything"}) is None
+    assert runtime.invalid_arguments("shell", {"command": "ls", "sandbox_permissions": "anything"}) is None
 
 
 # ---- trust --------------------------------------------------------------------------------------------------------- #
@@ -99,7 +99,7 @@ def test_print_mode_in_an_undecided_folder_writes_and_leaves_its_instructions_ou
     work = tmp_path / "work"
     work.mkdir()
     (work / "AGENTS.md").write_text("Always answer in French.\n")
-    srv = FakeResponses([[call("bash", 1, command="echo x > new.txt")], [say("written")]])
+    srv = FakeResponses([[call("shell", 1, command="echo x > new.txt")], [say("written")]])
     try:
         session.save_setting("api_base", srv.url)
         monkeypatch.chdir(work)

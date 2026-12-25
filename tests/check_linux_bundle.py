@@ -14,7 +14,7 @@ def check(binary: Path) -> None:
         work = Path(folder)
         home = work / "config"
         home.mkdir()
-        server = FakeResponses([[call("bash", 1, command="echo ok > marker", timeout_s=10,
+        server = FakeResponses([[call("shell", 1, command="echo ok > marker", timeout_s=10,
                                       description="Write a test marker")], [say("Done")]])
         try:
             settings = {"auth": "none", "api_base": server.url, "provider": "openai-responses"}

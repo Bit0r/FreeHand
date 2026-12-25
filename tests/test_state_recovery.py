@@ -58,8 +58,8 @@ def test_last_good_copy_is_validated_when_counters_are_missing(tmp_path):
 
 @pytest.mark.parametrize("journal", [True, False])
 def test_recovery_keeps_previous_command_output(tmp_path, journal):
-    server = FakeResponses([[call("bash", 1, command="printf previous")], [say("first reply")],
-                            [call("bash", 2, command="printf next")], [say("second reply")]])
+    server = FakeResponses([[call("shell", 1, command="printf previous")], [say("first reply")],
+                            [call("shell", 2, command="printf next")], [say("second reply")]])
     try:
         h = make_session(tmp_path, server.url)
         runtime = load_runtime(h)

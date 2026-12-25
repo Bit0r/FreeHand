@@ -124,7 +124,7 @@ def asked_count(d: Path) -> int:
 
 def timeline(d: Path, events: Iterable[dict[str, Any]] | None = None, first: int = 0, *,
              image_offset: int | None = None) -> Iterator[dict[str, Any]]:
-    """Entries: user, shared, assistant, reasoning, bash, apply_patch, view_image, finish, edit, interrupt, refusal,
+    """Entries: user, shared, assistant, reasoning, shell, apply_patch, view_image, finish, edit, interrupt, refusal,
     changes, step, turn_end. A rewind (Esc Esc) takes back everything from the message it went back before.
     Pass the number of images preceding this page as image_offset to include attachment paths."""
     entries = _timeline(d, journal(d) if events is None else events)
@@ -220,7 +220,7 @@ def _timeline(d: Path, events: Iterable[dict[str, Any]]) -> Iterator[dict[str, A
         yield pending
 
 
-def bash_output(entry: dict[str, Any]) -> str:
+def shell_output(entry: dict[str, Any]) -> str:
     """The command's full output from its output file, without the "$ command" line the file starts with."""
     result = entry.get("result") or {}
     try:
@@ -490,13 +490,13 @@ def export_html(d: Path) -> str:
                        f'{html.escape(e["text"])}</pre></div>'))
         elif k == "assistant":
             turn.append(("reply", f'<div class="entry reply">{_md(e["text"])}</div>'))
-        elif k == "bash":
+        elif k in ("shell", "bash"):
             r = e.get("result") or {}
             command = str(e["args"].get("command") or e["args"].get("_truncated") or "")    # _truncated: unreadable
             ok = r.get("exit_code") == 0 and not r.get("killed")
             side = ("killed (timeout)" if r.get("killed") else f"exit {r.get('exit_code')}") + (
                 f" · {r.get('duration_s')}s" if r.get("duration_s") is not None else "") if r else "interrupted"
-            lines = bash_output(e).rstrip("\n").splitlines()
+            lines = shell_output(e).rstrip("\n").splitlines()
             if len(lines) > MAX_OUTPUT_LINES:
                 half = MAX_OUTPUT_LINES // 2
                 lines = lines[:half] + [f"… {len(lines) - MAX_OUTPUT_LINES} lines …"] + lines[-half:]

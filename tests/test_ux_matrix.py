@@ -35,7 +35,7 @@ def test_cli_renders_cjk_markdown_and_survives_resize_across_terminal_widths(tmp
 
 def test_cli_rapid_interrupt_during_running_command_stays_clean(tmp_path, isolated_home):
     srv = FakeResponses([
-        [call("bash", 1, command="sleep 30")],
+        [call("shell", 1, command="sleep 30")],
         [say("Recovered cleanly.")],
     ])
     try:
@@ -63,7 +63,7 @@ def test_windows_without_git_bash_says_what_to_install_instead_of_starting(monke
     from freehand.runtime import osutil
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(osutil, "find_bash", lambda: None)
+    monkeypatch.setattr(osutil, "find_shell", lambda: None)
     rc = cli.main([])
     err = capsys.readouterr().err
     assert rc == 2 and "Git for Windows" in err and "FREEHAND_BASH" in err
@@ -80,7 +80,7 @@ def test_windows_with_git_bash_is_not_turned_away_and_acp_says_why_it_cannot_run
     from freehand.runtime import osutil
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(osutil, "find_bash", lambda: r"C:\Program Files\Git\bin\bash.exe")
+    monkeypatch.setattr(osutil, "find_shell", lambda: r"C:\Program Files\Git\bin\bash.exe")
     assert cli.windows_problem(None) is None and cli.windows_problem("check") is None
     assert cli.main(["acp"]) == 2
     assert "Unix sockets" in capsys.readouterr().err

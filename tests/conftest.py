@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import warnings
 
@@ -98,6 +99,15 @@ def pytest_runtest_makereport(item, call):
 
 
 @pytest.fixture(autouse=True)
+def default_posix_shell(monkeypatch):
+    """Keep legacy shell syntax tests on Bash. Fish-specific tests override this variable."""
+    if os.name != "nt":
+        bash = shutil.which("bash")
+        if bash:
+            monkeypatch.setenv("SHELL", bash)
+
+
+@pytest.fixture(autouse=True)
 def windows_test_runner(monkeypatch):
     """What a test runner on Windows lacks: a console (prompt_toolkit asks for the real one whenever an output is
     not handed to it, as patch_stdout does), and a $SHELL, without which a terminal opens PowerShell where the tests
@@ -108,9 +118,9 @@ def windows_test_runner(monkeypatch):
 
     from freehand.runtime import osutil
     monkeypatch.setattr("prompt_toolkit.output.defaults.create_output", lambda *args, **kwargs: DummyOutput())
-    bash = osutil.find_bash()
-    if bash:
-        monkeypatch.setenv("SHELL", bash)
+    shell = osutil.find_shell()
+    if shell:
+        monkeypatch.setenv("SHELL", shell)
 
 
 @pytest.fixture(autouse=True)

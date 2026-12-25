@@ -24,7 +24,7 @@ def test_live_reasoning_is_not_rendered_or_used_as_status_regardless_of_old_pref
     assert "Secret reasoning" not in page.eval("log.textContent")
     assert "Internal intermediate" not in page.eval("log.textContent")
     assert page.eval("document.querySelector('.turn.live > summary').textContent").startswith("Working")
-    page.eval("show({type:'tool_start',name:'bash',args:{command:'pytest -q',description:'检查回归测试'}}); "
+    page.eval("show({type:'tool_start',name:'shell',args:{command:'pytest -q',description:'检查回归测试'}}); "
               "show({type:'tool_end',ok:true,status:'0.01s',output:'All tests passed'}); "
               "show({type:'model_call'}); show({type:'reasoning',delta:'Another hidden summary'}); "
               "show({type:'block_end'}); show({type:'text',delta:'The tests passed.'}); show({type:'block_end'})")
@@ -40,7 +40,7 @@ def test_live_reasoning_is_not_rendered_or_used_as_status_regardless_of_old_pref
 def test_history_hides_thoughts_while_preserving_answers_tool_titles_source_and_output(page):
     events = [{"type": "user", "text": "Check tests", "n": 0},
               {"type": "thought", "text": "**Hidden old title**\nHidden old reasoning"},
-              {"type": "tool", "name": "bash", "args": {"command": "pytest -q", "description": "Run tests"},
+              {"type": "tool", "name": "shell", "args": {"command": "pytest -q", "description": "Run tests"},
                "ok": True, "done": True, "output": "All tests passed", "status": "0.1s"},
               {"type": "thought", "text": "Another hidden old summary"},
               {"type": "assistant", "text": "Tests pass."},

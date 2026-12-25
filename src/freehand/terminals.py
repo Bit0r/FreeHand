@@ -14,7 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from freehand.runtime import pylaunch
+from freehand.runtime import osutil, pylaunch
 
 
 def windows_shell() -> list[str]:
@@ -56,7 +56,7 @@ class Terminal:
         try:
             os.set_blocking(self.fd, False)
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
-            shell = os.environ.get("SHELL") or "/bin/bash"
+            shell = osutil.find_shell() or "/bin/sh"
             env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor"}
             command = ([sys.executable, "__terminal__", shell] if getattr(sys, "frozen", False)
                        else pylaunch.module_command("freehand.terminal_child", shell))

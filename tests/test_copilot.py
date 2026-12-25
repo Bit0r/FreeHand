@@ -125,7 +125,7 @@ def test_history_preserves_text_tools_images_and_edited_order():
     items = [{"role": "user", "content": [{"type": "text", "text": "look"},
              {"type": "image_url", "image_url": {"url": "data:image/png;base64,aW1hZ2U="}}]},
              {"role": "assistant", "content": "working", "tool_calls": [
-                 {"id": "call1", "function": {"name": "bash", "arguments": '{"command":"pwd"}'}}]},
+                 {"id": "call1", "function": {"name": "shell", "arguments": '{"command":"pwd"}'}}]},
              {"role": "tool", "tool_call_id": "call1", "content": "edited result"},
              {"role": "user", "content": "[harness] unchanged"}]
     original = copy.deepcopy(items)
@@ -159,7 +159,7 @@ def test_stream_accumulates_tool_calls_and_usage_without_executing_them():
         turn.event({"type": "assistant.message", "data": {"content": "hello", "chunkIndex": 0, "chunkCount": 2}})
         assert not turn.done.is_set()
         turn.event({"type": "assistant.message", "data": {"content": " world", "chunkIndex": 1, "chunkCount": 2,
-                   "toolRequests": [{"toolCallId": "c", "name": "bash", "arguments": {"command": "pwd"}}]}})
+                   "toolRequests": [{"toolCallId": "c", "name": "shell", "arguments": {"command": "pwd"}}]}})
         assert turn.done.is_set()
         result = turn.result("test-model")
         assert result["output"]["content"] == "hello world"
@@ -217,7 +217,7 @@ def test_sdk_session_is_disposable_one_turn_and_declaration_only(monkeypatch, su
             assert data.messages == [] and data.max_tool_turns == 1
             callback[0]({"type": "assistant.turn_start"})
             callback[0]({"type": "assistant.message", "data": {"content": "", "toolRequests": [
-                {"toolCallId": "c", "name": "bash", "arguments": {"command": "pwd"}}]}})
+                {"toolCallId": "c", "name": "shell", "arguments": {"command": "pwd"}}]}})
             callback[0]({"type": "assistant.usage", "data": {"inputTokens": 2, "outputTokens": 1}})
             finish("send")
         async def abort():
@@ -244,7 +244,7 @@ def test_sdk_session_is_disposable_one_turn_and_declaration_only(monkeypatch, su
                              managed_settings=NS(get=policy)))
         request = {"prompt": "unchanged prompt", "model": "test", "effort": "low",
                    "items": [{"role": "user", "content": "hello"}],
-                   "tools": [{"name": "bash", "description": "unchanged description",
+                   "tools": [{"name": "shell", "description": "unchanged description",
                               "parameters": {"type": "object"}}]}
         async def invoke():
             return await copilot_bridge.call(NS(create_session=create, delete_session=delete, list_models=models),
@@ -258,7 +258,7 @@ def test_sdk_session_is_disposable_one_turn_and_declaration_only(monkeypatch, su
         params = created[0]
         assert params.get("inference") == ({"reasoning_effort": "low"} if supports_reasoning else None)
         assert params["system_message"] == {"mode": "replace", "content": request["prompt"]}
-        assert params["tools"]["available_tools"] == ["custom:bash"]
+        assert params["tools"]["available_tools"] == ["custom:shell"]
         tool = params["tools"]["definitions"][0]
         assert tool.handler is None and tool.description == "unchanged description"
         assert params["execution"]["max_tool_turns"] == 1
@@ -275,10 +275,10 @@ def test_provider_real_freehand_loop_executes_bash_and_sees_edited_transcript(tm
     class Bridge:
         def request(self, operation, data, **kwargs):
             sent.append(copy.deepcopy(data))
-            assert operation == "call" and data["tools"][0]["name"] == "bash"
+            assert operation == "call" and data["tools"][0]["name"] == "shell"
             if len(sent) == 1:
                 output = {"role": "assistant", "content": "", "tool_calls": [{"id": "one", "type": "function",
-                    "function": {"name": "bash", "arguments": json.dumps({"command": "echo done > result.txt",
+                    "function": {"name": "shell", "arguments": json.dumps({"command": "echo done > result.txt",
                                                                           "description": "Write result"})}}]}
             else:
                 assert any(i.get("role") == "tool" and "exit 0" in i["content"] for i in data["items"])
@@ -289,7 +289,7 @@ def test_provider_real_freehand_loop_executes_bash_and_sees_edited_transcript(tm
     agent = Agent(h)
     assert agent.run() == 0
     assert (tmp_path / "work" / "result.txt").read_text() == "done\n"
-    assert meta(h)["bash_calls"] == 1 and meta(h)["model_calls"] == 2
+    assert meta(h)["shell_calls"] == 1 and meta(h)["model_calls"] == 2
     assert agent.meta["auth"] == "copilot"
     assert transcript(h)[-2]["content"] == "done" or any(i.get("content") == "done" for i in transcript(h))
     assert sent[0]["prompt"] == sent[1]["prompt"]
@@ -546,7 +546,7 @@ def test_refusal_does_not_execute_tool_calls():
         turn.event({"type": "assistant.turn_start"})
         turn.event({"type": "assistant.usage", "data": {"contentFilterTriggered": True}})
         turn.event({"type": "assistant.message", "data": {"content": "", "toolRequests": [
-            {"toolCallId": "c", "name": "bash", "arguments": {"command": "pwd"}}]}})
+            {"toolCallId": "c", "name": "shell", "arguments": {"command": "pwd"}}]}})
         result = turn.result("test")
         assert result["refusal"] == {"type": "content_filter"} and result["output"] == {}
     asyncio.run(run())
@@ -696,7 +696,7 @@ def test_policy_change_during_inference_does_not_release_tool_calls(limit_first)
         turn = copilot_bridge.Turn(lambda msg: None)
         turn.event({"type": "assistant.turn_start"})
         turn.event({"type": "assistant.message", "data": {"toolRequests": [
-            {"toolCallId": "c", "name": "bash", "arguments": {"command": "pwd"}}]}})
+            {"toolCallId": "c", "name": "shell", "arguments": {"command": "pwd"}}]}})
         turn.event({"type": "assistant.usage", "data": {"inputTokens": 2, "outputTokens": 1}})
         if limit_first:
             turn.event({"type": "session.error", "data": {"errorType": "max_tool_turns"}})
@@ -833,7 +833,7 @@ def test_copilot_status_includes_new_tool_output_without_billing_it(tmp_path, mo
             output = {"role": "assistant", "content": "ok"}
             if len(seen) == 1:
                 output = {"role": "assistant", "content": "", "tool_calls": [
-                    {"id": "one", "type": "function", "function": {"name": "bash",
+                    {"id": "one", "type": "function", "function": {"name": "shell",
                      "arguments": json.dumps({"command": "printf '%04000d' 1"})}}]}
             return {"output": output, "usage": {"input_tokens": 30}, "status": "completed",
                     "_provider_context_window": 200000, "_provider_context_tokens": 150000}

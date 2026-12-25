@@ -51,7 +51,7 @@ GOOGLE_SERVICES = {"vertex": ("Google Vertex AI", providers.CHAT),
                    "vertex-claude": ("Vertex AI Claude", providers.ANTHROPIC)}
 UNTRUSTED_HEADLESS = ("This folder is not trusted, so its AGENTS.md and project skills are left out. To load them, "
                       "run `freehand` here once and trust the folder.")
-CHECK_TASK = ("This is a connectivity check of the Freehand harness. Call the bash tool with command "
+CHECK_TASK = ("This is a connectivity check of the Freehand harness. Call the shell tool with command "
               "'echo freehand-check && cat check_token.txt' right now, then reply with its output.")
 
 
@@ -440,7 +440,7 @@ def _tool_outputs(items: list[dict[str, Any]], prov_name: str) -> list[str]:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    """Live check of a provider or the ChatGPT sign-in: model list, then a tiny agent run that streams, calls bash,
+    """Live check of a provider or the ChatGPT sign-in: model list, then a tiny agent run that streams, calls shell,
     carries reasoning and harness status messages across requests, and finishes."""
     from freehand import session as sess
     ok = True
@@ -544,7 +544,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     report(events["response.completed"] >= 1 and events["response.output_item.done"] >= 1,
            f"streaming: {events['response.completed']} completed responses, {sum(events.values())} events")
     outputs = _tool_outputs(items, prov_name)
-    report(any("freehand-check" in o for o in outputs), "function tool call (bash) accepted and executed")
+    report(any("freehand-check" in o for o in outputs), "function tool call (shell) accepted and executed")
     if use_chatgpt:
         try:
             passed, detail = reasoning_round_trip(store.access_token(), model, runtime.DEFAULT_CONFIG["api_base"])
@@ -889,7 +889,7 @@ def cmd_skills(args: argparse.Namespace) -> int:
 
 
 def cmd_mcp(args: argparse.Namespace) -> int:
-    """The person's MCP servers: list, add, remove; and what the model runs from bash: tools, call."""
+    """The person's MCP servers: list, add, remove; and what the model runs from shell: tools, call."""
     import re
 
     from freehand import mcp, mcp_oauth, session
@@ -1121,9 +1121,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         row(None, "git", "not found (/undo snapshots disabled)")
     # 2. Shell
-    shell_bin = osutil.find_bash()
+    shell_bin = osutil.find_shell()
     row(bool(shell_bin), "shell", shell_bin or (
-        osutil.NO_BASH if sys.platform == "win32" else "neither bash nor sh found on PATH"))
+        osutil.NO_BASH if sys.platform == "win32" else "no usable shell found on PATH"))
     # 3. Credentials & private file permissions
     cfg = session.new_config(Path.cwd(), interactive=True)
     prob = session.credentials_problem(cfg)
@@ -1335,8 +1335,8 @@ def windows_problem(command: str | None) -> str | None:
     if command == "acp":
         return ("`freehand acp` is not available on native Windows yet: it needs Unix sockets. "
                 "Run it inside WSL2, or use `freehand` and `freehand web` here.")
-    if command in (None, "check") and osutil.find_bash() is None:
-        return f"Freehand runs the model's commands in Git Bash, and {osutil.NO_BASH}."
+    if command in (None, "check") and osutil.find_shell() is None:
+        return f"Freehand cannot run the model's commands because no shell is available ({osutil.NO_BASH})."
     return None
 
 

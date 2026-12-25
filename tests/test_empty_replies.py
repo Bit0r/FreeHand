@@ -16,15 +16,15 @@ def upstream(request, monkeypatch):
     if case.startswith("chat"):
         empty = {"chat-null": {}, "chat-space": {"content": " \n\t"},
                  "chat-thinking": {"reasoning": "Still thinking."}, "chat-json": ("json", {})}[case]
-        return (FakeChat, empty, {"content": "Finished."}, {"tool_calls": [("bash", {"command": "echo checked"})]},
+        return (FakeChat, empty, {"content": "Finished."}, {"tool_calls": [("shell", {"command": "echo checked"})]},
                 {"provider": "openai-chat", "model": "gw-gemini-4-carbon"}, "messages")
     if case.startswith("responses"):
         empty = [] if case == "responses-empty" else [say(" \n\t")]
-        return (FakeResponses, empty, [say("Finished.")], [call("bash", 1, command="echo checked")],
+        return (FakeResponses, empty, [say("Finished.")], [call("shell", 1, command="echo checked")],
                 {"provider": "openai-responses"}, "input")
     empty = [] if case == "anthropic-empty" else [thinking("Still thinking.", "sig")]
     monkeypatch.setenv("FH_EMPTY_TEST_KEY", "test-key")
-    return (FakeAnthropic, empty, [text("Finished.")], [tool_use("bash", 1, command="echo checked")],
+    return (FakeAnthropic, empty, [text("Finished.")], [tool_use("shell", 1, command="echo checked")],
             {"provider": "anthropic", "model": "claude-opus-5-5", "auth": "api_key",
              "api_key_env": "FH_EMPTY_TEST_KEY"}, "messages")
 
@@ -58,7 +58,7 @@ def test_empty_reply_after_a_tool_retries_the_same_context_and_keeps_usage(tmp_p
     assert context(srv.requests[1], key) == context(srv.requests[2], key)
     saved = meta(h)
     assert saved["status"] == "done" and saved["finish_summary"] == "Finished."
-    assert saved["bash_calls"] == 1 and saved["model_calls"] == 3
+    assert saved["shell_calls"] == 1 and saved["model_calls"] == 3
     journal = [json.loads(line) for line in (h / "log" / "journal.jsonl").read_text().splitlines()]
     calls = [e for e in journal if e["kind"] == "model_call"]
     assert saved["output_tokens"] == sum(e["output_tokens"] for e in calls)
@@ -83,19 +83,19 @@ def test_three_empty_replies_fail_instead_of_reporting_success(tmp_path, upstrea
     assert context(srv.requests[1], key) == context(srv.requests[2], key) == context(srv.requests[3], key)
     saved = meta(h)
     assert saved["status"] == "error" and "3 consecutive responses" in saved["finish_summary"]
-    assert saved["bash_calls"] == 1 and saved["model_calls"] == 4
+    assert saved["shell_calls"] == 1 and saved["model_calls"] == 4
     assert "Finished." not in json.dumps(transcript(h))
 
 
 def test_another_tool_resets_the_empty_reply_count(tmp_path):
-    srv = FakeChat([{}, {}, {"tool_calls": [("bash", {"command": "echo checked"})]},
+    srv = FakeChat([{}, {}, {"tool_calls": [("shell", {"command": "echo checked"})]},
                     {}, {}, {"content": "Finished."}])
     try:
         h, agent = agent_for(tmp_path, srv, {"provider": "openai-chat"})
         assert agent.run() == 0
     finally:
         srv.close()
-    assert len(srv.requests) == 6 and meta(h)["bash_calls"] == 1
+    assert len(srv.requests) == 6 and meta(h)["shell_calls"] == 1
     assert meta(h)["finish_summary"] == "Finished."
 
 

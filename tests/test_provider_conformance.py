@@ -18,7 +18,7 @@ def _dummy_agent(model: str, api_base: str = "https://api.openai.com/v1", items:
              "parallel_tool_calls": True, "send_reasoning": "auto"},
         prompt="You are a test agent.",
         items=items or [],
-        tools=[{"type": "function", "name": "bash", "description": "run",
+        tools=[{"type": "function", "name": "shell", "description": "run",
                 "parameters": {"type": "object", "properties": {"command": {"type": "string"}},
                                "required": ["command"]}}],
         meta={"session_id": "00000000000040008000000000000001"},
@@ -39,11 +39,11 @@ def test_chat_stream_handles_split_tool_args_gemini_thought_sig_and_openrouter_c
                                                                               "text": "partB"}]}}]}).encode() + b"\n\n",
         b"data: " + json.dumps({"choices": [{"delta": {"tool_calls": [{
             "index": 0, "id": "call_gem_1", "type": "function",
-            "function": {"name": "ba", "arguments": '{"com'},
+            "function": {"name": "sh", "arguments": '{"com'},
             "extra_content": {"google": {"thought_signature": "sig-xyz"}},
         }]}}]}).encode() + b"\n\n",
         b"data: " + json.dumps({"choices": [{"delta": {"tool_calls": [{
-            "index": 0, "function": {"name": "sh", "arguments": 'mand": "ls"}'},
+            "index": 0, "function": {"name": "ell", "arguments": 'mand": "ls"}'},
         }]}, "finish_reason": "tool_calls"}]}).encode() + b"\n\n",
         b"data: " + json.dumps({"choices": [], "usage": {
             "prompt_tokens": 1200, "completion_tokens": 45, "cost": 0.0042,
@@ -57,7 +57,7 @@ def test_chat_stream_handles_split_tool_args_gemini_thought_sig_and_openrouter_c
     assert msg["reasoning_content"] == "step 1 "
     assert msg["reasoning_details"][0]["text"] == "partApartB"
     tc = msg["tool_calls"][0]
-    assert tc["function"]["name"] == "bash" and tc["function"]["arguments"] == '{"command": "ls"}'
+    assert tc["function"]["name"] == "shell" and tc["function"]["arguments"] == '{"command": "ls"}'
     assert tc["extra_content"]["google"]["thought_signature"] == "sig-xyz"
     assert out["usage"]["input_tokens_details"]["cached_tokens"] == 900
     assert out["usage"]["cost_usd"] == pytest.approx(0.0042)
@@ -117,7 +117,7 @@ def test_mistral_normalizes_tool_ids_and_bridges_tool_to_user_turn():
         {"role": "user", "content": "hi"},
         {"role": "assistant", "content": "", "tool_calls": [
             {"id": "call_very_long_responses_id|with|pipes_123456", "type": "function",
-             "function": {"name": "bash", "arguments": '{"command":"ls"}'}}]},
+             "function": {"name": "shell", "arguments": '{"command":"ls"}'}}]},
         {"role": "tool", "tool_call_id": "call_very_long_responses_id|with|pipes_123456", "content": "ok"},
         {"role": "user", "content": "[harness] turn 1"},
     ]

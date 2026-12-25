@@ -33,14 +33,14 @@ def add(client, name="Work", config=None, **extra):
 
 def test_read_only_migration_and_legacy_settings_are_preserved(client):
     session.write_settings({"provider": "openai-chat", "model": "legacy", "auth": "none",
-                            "api_base": "http://localhost:9000/v1", "bash_timeout_s": 39, "unknown": "keep"})
+                            "api_base": "http://localhost:9000/v1", "shell_timeout_s": 39, "unknown": "keep"})
     before = session.settings_path().read_bytes()
     profiles = state(client)
     assert len(profiles["items"]) == 1 and profiles["active"] == "current"
     assert session.settings_path().read_bytes() == before
     cid = add(client)
     settings = session.read_settings()
-    assert settings["model"] == "legacy" and settings["unknown"] == "keep" and settings["bash_timeout_s"] == 39
+    assert settings["model"] == "legacy" and settings["unknown"] == "keep" and settings["shell_timeout_s"] == 39
     assert settings["connections"]["current"]["config"]["model"] == "legacy"
     assert post(client, id=cid, operation="activate")[0] == 200
     assert session.new_config(client.hub.cwd, interactive=True)["model"] == "custom"

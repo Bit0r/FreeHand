@@ -215,7 +215,7 @@ def test_description_drives_live_status_without_reasoning_and_stops_cleanly(page
     page.eval(f"setState({{progress_updates:{str(progress_updates).lower()},"
               "busy:true,model:'fake',since:Date.now()/1000,project:null}); "
               "show({type:'user',text:'test',n:0}); show({type:'model_call'}); "
-              "show({type:'tool_start',name:'bash',args:{command:'pytest -q',description:'检查回归测试'}})")
+              "show({type:'tool_start',name:'shell',args:{command:'pytest -q',description:'检查回归测试'}})")
     head = "document.querySelector('.turn.live > summary')"
     page.wait_for(f"{head}?.textContent.includes('检查回归测试')")
     assert "pytest -q" not in page.eval(f"{head}.textContent")
@@ -228,11 +228,11 @@ def test_description_drives_live_status_without_reasoning_and_stops_cleanly(page
     page.eval("show({type:'model_call'}); setState({...view.state}); tick()")
     assert "检查回归测试" in page.eval(f"{head}.textContent")
     for description in ("", 123, {"bad": "type"}, "  "):
-        page.eval("show({type:'tool_start',name:'bash',args:{command:'printf test',description:"
+        page.eval("show({type:'tool_start',name:'shell',args:{command:'printf test',description:"
                   + json.dumps(description) + "}})")
         assert "检查回归测试" in page.eval(f"{head}.textContent")
         page.eval("show({type:'tool_end',ok:true,status:'0.1s',output:'ok'})")
-    page.eval("show({type:'tool_start',name:'bash',args:{command:'git diff',description:'复查最终改动'}}); "
+    page.eval("show({type:'tool_start',name:'shell',args:{command:'git diff',description:'复查最终改动'}}); "
               "show({type:'tool_end',ok:true,status:'0.01s',output:'ok'}); show({type:'model_call'}); tick()")
     assert "复查最终改动" in page.eval(f"{head}.textContent")
     assert "检查回归测试" not in page.eval(f"{head}.textContent")
@@ -255,7 +255,7 @@ def test_model_generated_status_and_suggestion_are_not_translated_as_interface_l
     pause(page)
     assert page.eval("$('next-question-text').textContent") == "Continue"
     page.eval("setState({...view.state,busy:true}); show({type:'user',text:'test',n:0}); "
-              "show({type:'tool_start',name:'bash',args:{command:'pytest -q',description:'Working'}})")
+              "show({type:'tool_start',name:'shell',args:{command:'pytest -q',description:'Working'}})")
     head = "document.querySelector('.turn.live > summary .model-status')"
     page.wait_for(f"Boolean({head})")
     pause(page)
@@ -310,9 +310,9 @@ def test_accepted_suggestion_does_not_return_after_a_turn_or_session_change_or_a
 
 def test_reloading_running_history_retains_only_current_turn_description(page):
     page.eval("drawHistory([{type:'user',text:'first',n:0}, "
-              "{type:'tool',name:'bash',args:{command:'pytest',description:'检查回归测试'},done:true,ok:true}, "
+              "{type:'tool',name:'shell',args:{command:'pytest',description:'检查回归测试'},done:true,ok:true}, "
               "{type:'turn_end',status:'done',summary:''}, {type:'user',text:'second',n:1}, "
-              "{type:'tool',name:'bash',args:{command:'git diff',description:'复查最终改动'},done:true,ok:true}], true); "
+              "{type:'tool',name:'shell',args:{command:'git diff',description:'复查最终改动'},done:true,ok:true}], true); "
               "setState({busy:true,model:'fake',project:null}); tick()")
     head = "document.querySelector('.turn.live > summary')"
     assert "复查最终改动" in page.eval(f"{head}.textContent")

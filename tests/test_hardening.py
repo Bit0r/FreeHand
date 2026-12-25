@@ -63,7 +63,7 @@ def test_undecided_folder_does_not_load_agents_md_or_project_skills(tmp_path, mo
 
 
 # ---- 2. Hooks ------------------------------------------------------------------------------------------------------ #
-def test_pre_and_post_bash_hooks_block_and_record(tmp_path):
+def test_pre_and_post_shell_hooks_block_and_record(tmp_path):
     log_file = tmp_path / "hook.log"
     pre_script = tmp_path / "pre.py"
     pre_script.write_text(
@@ -78,12 +78,12 @@ def test_pre_and_post_bash_hooks_block_and_record(tmp_path):
         f"import json, sys\nopen({str(log_file)!r}, 'a').write(sys.stdin.read())\n"
     )
     session.save_setting("hooks", {
-        "pre_bash": [f"{shlex.quote(sys.executable)} {shlex.quote(str(pre_script))}"],
-        "post_bash": [f"{shlex.quote(sys.executable)} {shlex.quote(str(post_script))}"],
+        "pre_shell": [f"{shlex.quote(sys.executable)} {shlex.quote(str(pre_script))}"],
+        "post_shell": [f"{shlex.quote(sys.executable)} {shlex.quote(str(post_script))}"],
     })
     srv = FakeResponses([
-        [call("bash", 1, command="echo forbidden")],
-        [call("bash", 2, command="echo allowed")],
+        [call("shell", 1, command="echo forbidden")],
+        [call("shell", 2, command="echo allowed")],
         [say("done")],
     ])
     try:
@@ -97,18 +97,18 @@ def test_pre_and_post_bash_hooks_block_and_record(tmp_path):
     assert "blocked by hook: blocked by policy" in outs[0]
     assert outs[1].startswith("allowed\n[exit 0")
     records = [json.loads(line) for line in log_file.read_text().splitlines()]
-    assert any(r["event"] == "post_bash" and r["command"] == "echo allowed" for r in records)
+    assert any(r["event"] == "post_shell" and r["command"] == "echo allowed" for r in records)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="background processes behave differently under cmd.exe")
-def test_a_pre_bash_hook_that_starts_a_background_process_returns_at_once(tmp_path, monkeypatch):
+def test_a_pre_shell_hook_that_starts_a_background_process_returns_at_once(tmp_path, monkeypatch):
     pid_file = tmp_path / "hook.pid"
     monkeypatch.setattr(hooks, "configured",
                         lambda event: [{"command": f"sleep 30 & echo $! > {shlex.quote(str(pid_file))}",
                                         "timeout_s": 6.0}])
     started = time.monotonic()
     try:
-        assert hooks.run_event("pre_bash", {"command": "echo hi"}, blocking=True) is None
+        assert hooks.run_event("pre_shell", {"command": "echo hi"}, blocking=True) is None
         assert time.monotonic() - started < 3.0          # the hook itself exited at once
     finally:
         if pid_file.exists():
@@ -142,13 +142,13 @@ def test_a_blocking_hook_reason_comes_from_stdout_when_stderr_is_silent(tmp_path
     monkeypatch.setattr(hooks, "configured",
                         lambda event: [{"command": f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}",
                                         "timeout_s": 5.0}])
-    assert hooks.run_event("pre_bash", {"command": "echo hi"}, blocking=True) == "refused on stdout"
+    assert hooks.run_event("pre_shell", {"command": "echo hi"}, blocking=True) == "refused on stdout"
 
 
 def test_a_blocking_hook_that_never_reads_stdin_returns_promptly_with_a_large_event(monkeypatch):
     monkeypatch.setattr(hooks, "configured", lambda event: [{"command": "exit 0", "timeout_s": 5.0}])
     started = time.monotonic()
-    assert hooks.run_event("pre_bash", {"command": "x" * 1_000_000}, blocking=True) is None
+    assert hooks.run_event("pre_shell", {"command": "x" * 1_000_000}, blocking=True) is None
     assert time.monotonic() - started < 3.0              # the 1 MB event never blocks the hook run
 
 
@@ -261,13 +261,13 @@ def test_server_rejects_negative_and_non_numeric_content_length(tmp_path):
         httpd.server_close()
 
 
-def test_tool_bash_validates_timeout_bounds(tmp_path):
+def test_tool_shell_validates_timeout_bounds(tmp_path):
     h = make_session(tmp_path, "http://127.0.0.1:1")
     agent = runtime.Agent(h)
     agent.start()
-    assert "between 1 and 86400" in agent.tool_bash({"command": "echo hi", "timeout_s": 0}, 1)
-    assert "between 1 and 86400" in agent.tool_bash({"command": "echo hi", "timeout_s": -5}, 2)
-    assert "between 1 and 86400" in agent.tool_bash({"command": "echo hi", "timeout_s": 999999}, 3)
+    assert "between 1 and 86400" in agent.tool_shell({"command": "echo hi", "timeout_s": 0}, 1)
+    assert "between 1 and 86400" in agent.tool_shell({"command": "echo hi", "timeout_s": -5}, 2)
+    assert "between 1 and 86400" in agent.tool_shell({"command": "echo hi", "timeout_s": 999999}, 3)
 
 
 # ---- 5. Doctor, GC, Catalog sync, Stats, Snapshots, MCP sanitization & persistent daemon --------------------------- #

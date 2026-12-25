@@ -109,7 +109,7 @@ def test_mistral_hosted_deepseek_passes_strict_schema_and_tool_round_trip(tmp_pa
         if "thinking" in body:
             return ("error", 422, {"detail": [{"type": "extra_forbidden", "loc": ["body", "thinking"]}]})
         assert body["reasoning_effort"] == effort
-        return {"tool_calls": [("bash", {"command": "echo freehand-check"})]}
+        return {"tool_calls": [("shell", {"command": "echo freehand-check"})]}
 
     srv = FakeChat([strict_reply, {"content": "ok"}])
     post = providers._post

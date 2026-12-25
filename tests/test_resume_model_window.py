@@ -47,9 +47,9 @@ def test_effort_only_resume_preserves_an_explicit_level(monkeypatch, isolated_ho
 
 
 def test_print_resume_with_model_sends_the_new_models_window(tmp_path, monkeypatch, capsys, two_windows):
-    # The harness status note, which carries "context N / WINDOW tokens", follows the bash call of the resumed turn.
-    srv = FakeResponses([[call("bash", 1, command="true")], [say("first done")],
-                         [call("bash", 2, command="true")], [say("second done")]])
+    # The harness status note, which carries "context N / WINDOW tokens", follows the shell call of the resumed turn.
+    srv = FakeResponses([[call("shell", 1, command="true")], [say("first done")],
+                         [call("shell", 2, command="true")], [say("second done")]])
     try:
         session.save_setting("api_base", srv.url)
         monkeypatch.chdir(tmp_path)

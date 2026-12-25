@@ -39,7 +39,7 @@ DISPLAY_NOTE = ("\n## Displaying images\n\n"
 # Appended to the system prompt in interactive sessions only; headless runs use prompt.md unchanged.
 INTERACTIVE_NOTE = ("\nThis is an interactive session with a person. A reply without a tool call ends your turn and is "
                     "shown to them; their next message continues the session.\n")
-USER_SETTINGS = ("model", "reasoning_effort", "api_base", "auth", "api_key_env", "bash_timeout_s", "request_extra",
+USER_SETTINGS = ("model", "reasoning_effort", "api_base", "auth", "api_key_env", "shell_timeout_s", "request_extra",
                  "shell_environment_policy", "retry_budget_s", "request_max_retries", "stream_max_retries",
                  "unbounded_connection_retries", "stream_idle_timeout_ms", "compaction", "progress_updates",
                  "next_question", "send_reasoning", "image_max_bytes",
@@ -1098,7 +1098,7 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
             out += ["## Model", "", str(ev["text"]), ""]
         elif kind == "tool_call":
             args = export._args(str(ev.get("args") or ""), known)
-            if ev.get("tool") == "bash":
+            if ev.get("tool") == "shell":
                 out += [f"{fence}console", f"$ {args.get('command', '')}"]
                 open_console = True
             elif ev.get("tool") == "apply_patch":
@@ -1107,7 +1107,7 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
                 out += [f"**Finished:** {args.get('summary', '')}", ""]
             else:
                 out += [f"`{ev.get('tool')}` {json.dumps(args)}", ""]
-        elif kind == "tool_result" and ev.get("tool") == "bash":
+        elif kind == "tool_result" and ev.get("tool") == "shell":
             if not open_console:
                 out += [f"{fence}console"]
             text = ""
@@ -1219,8 +1219,9 @@ def project_files(cwd: Path) -> list[Path]:
 def environment(cwd: Path) -> str:
     system = platform.system()
     os_name = f"macOS {platform.mac_ver()[0]}" if system == "Darwin" else f"{system} {platform.release()}"
-    shell = Path(os.environ.get("SHELL") or "sh").name
-    lines = [f"cwd: {cwd}", f"os: {os_name} ({platform.machine()})", f"shell: {shell} (commands run in bash -lc)",
+    shell = Path(osutil.find_shell() or "unknown").name
+    lines = [f"cwd: {cwd}", f"os: {os_name} ({platform.machine()})",
+             f"shell: {shell} (commands run in {shell} -lc)",
              f"date: {time.strftime('%Y-%m-%d')}"]
     root = git_root(cwd)
     if root:

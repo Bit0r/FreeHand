@@ -51,7 +51,7 @@ def test_pick_other_connection_by_model_or_connection_name(tmp_path, monkeypatch
     monkeypatch.setattr(ui, "_fetch_models", lambda cfg: pytest.fail("saved lists must not discover"))
     overrides = {"provider": "openai-responses", "api_base": "https://override.example/v1",
                  "model": "shared", "reasoning_effort": "high", "request_extra": {"temperature": 0.9},
-                 "context_window": 32000, "bash_timeout_s": 42}
+                 "context_window": 32000, "shell_timeout_s": 42}
     before = session.create(tmp_path, interactive=True, overrides=overrides)
     drv = Driver(before, tmp_path)
     drv.app.overrides = overrides.copy()
@@ -66,8 +66,8 @@ def test_pick_other_connection_by_model_or_connection_name(tmp_path, monkeypatch
         assert cfg["reasoning_effort"] == "low" and cfg["max_output_tokens"] is None
         assert cfg["api_key_env"] != "SOURCE_KEY"
         assert cfg["context_window"] == (123456 if model == "work-only" else session.context_window(model))
-        assert cfg["bash_timeout_s"] == 42
-        assert drv.app.overrides == {"bash_timeout_s": 42}
+        assert cfg["shell_timeout_s"] == 42
+        assert drv.app.overrides == {"shell_timeout_s": 42}
         assert drv.app.dir != before and not before.exists() and not drv.app.agent.items
         assert json.loads((drv.app.dir / "config.json").read_text())["connection_id"] == cid
         assert session.read_settings()["active_connection"] == cid

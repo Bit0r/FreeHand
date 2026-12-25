@@ -38,7 +38,7 @@ async def check(root: Path):
     work = root / "work"
     work.mkdir()
     srv = FakeResponses([[say("SDK connected")],
-                         [call("bash", 1, command="printf SDK-running; sleep 20; touch should-not-exist")],
+                         [call("shell", 1, command="printf SDK-running; sleep 20; touch should-not-exist")],
                          [say("SDK resumed")]])
     session.write_settings({"api_base": srv.url, "model": "offline", "auth": "none", "session_titles": "off"})
     env = {k: v for k, v in os.environ.items()

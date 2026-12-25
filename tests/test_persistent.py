@@ -43,9 +43,9 @@ def native(tmp_path, monkeypatch, url, **settings):
 
 
 @pytest.mark.parametrize("transport", ["sse", "json", "websocket"])
-def test_native_clock_replay_after_bash(tmp_path, monkeypatch, transport):
-    script = [[*TIMING, {**say("Checking"), "phase": "commentary"}, call("bash", 1, command="echo done")],
-              [call("bash", 2, command="echo again")], [{**say("Finished"), "phase": "final_answer"}]]
+def test_native_clock_replay_after_shell(tmp_path, monkeypatch, transport):
+    script = [[*TIMING, {**say("Checking"), "phase": "commentary"}, call("shell", 1, command="echo done")],
+              [call("shell", 2, command="echo again")], [{**say("Finished"), "phase": "final_answer"}]]
     ws = transport == "websocket"
     server = FakeResponsesWS(script) if ws else FakeResponses(script)
     try:
@@ -68,14 +68,14 @@ def test_native_clock_replay_after_bash(tmp_path, monkeypatch, transport):
             if not ws:
                 assert items[i - 1]["encrypted_content"] == "enc0"
             assert items[i + 4]["phase"] == "commentary"
-            assert items[i + 5]["call_id"] == items[i + 6]["call_id"] == "call_bash_1"
+            assert items[i + 5]["call_id"] == items[i + 6]["call_id"] == "call_shell_1"
         assert any(item.get("phase") == "final_answer" for item in transcript(h))
     finally:
         server.close()
 
 
 def test_no_restart_after_resume_and_no_timing_in_fixed_mode(tmp_path, monkeypatch):
-    server = FakeResponses([[DEADLINE, call("bash", 1, command="echo ok")], [say("done")], [say("normal")]])
+    server = FakeResponses([[DEADLINE, call("shell", 1, command="echo ok")], [say("done")], [say("normal")]])
     try:
         h, mod = native(tmp_path, monkeypatch, server.url, max_turns=1)
         assert mod.Agent(h).run() == 0
@@ -108,7 +108,7 @@ def test_fail_closed_without_retry_or_tool_execution(tmp_path, monkeypatch, case
         if case == "incomplete":
             return {"status": "incomplete", "incomplete_details": {"reason": "reasoning_deadline_exceeded"},
                     "output": [DEADLINE, say("partial")]}
-        return {"status": "completed", "output": [call("bash", 1, command="echo no")]}
+        return {"status": "completed", "output": [call("shell", 1, command="echo no")]}
 
     agent.call_model = reply
     status, text = agent.submit("begin")
@@ -182,7 +182,7 @@ def test_explicit_persistent_is_not_downgraded_when_auth_changes(tmp_path, monke
 def test_new_task_replays_final_phase_and_uses_new_server_deadline(tmp_path, monkeypatch):
     second = {**DEADLINE, "id": "rd_2", "deadline": "2026-12-09T14:00:00Z"}
     server = FakeResponses([[DEADLINE, {**say("One"), "phase": "final_answer"}],
-                            [second, call("bash", 1, command="echo ok")], [say("Two")]])
+                            [second, call("shell", 1, command="echo ok")], [say("Two")]])
     try:
         h, mod = native(tmp_path, monkeypatch, server.url)
         agent = mod.Agent(h)

@@ -1,4 +1,4 @@
-"""Offline tests for the runtime: a fake Responses API scripts the model; bash, files and the loop are real.
+"""Offline tests for the runtime: a fake Responses API scripts the model; shell, files and the loop are real.
 
 The loop, the editable context, the runner and the tools:
 API key header, /v1 base URL, the templated transcript path and per-model pricing, and the model-facing harness
@@ -45,9 +45,9 @@ def test_truncate_middle_keeps_head_and_tail(tmp_path):
     assert mod.truncate_middle("short", 50, None) == "short"
 
 
-def test_loop_runs_bash_then_finishes_and_carries_reasoning(tmp_path):
+def test_loop_runs_shell_then_finishes_and_carries_reasoning(tmp_path):
     srv = FakeResponses([
-        [say("Let me create the file."), call("bash", 1, command="echo hello > hello.txt && cat hello.txt && ls")],
+        [say("Let me create the file."), call("shell", 1, command="echo hello > hello.txt && cat hello.txt && ls")],
         [say("hello.txt written")],
     ])
     try:
@@ -73,14 +73,14 @@ def test_loop_runs_bash_then_finishes_and_carries_reasoning(tmp_path):
     assert req2["instructions"] == expected_prompt(h)
     assert req2["reasoning"] == {"effort": "high"} and req2["store"] is False
     m = meta(h)
-    assert m["status"] == "done" and m["turn"] == 2 and m["model_calls"] == 2 and m["bash_calls"] == 1
+    assert m["status"] == "done" and m["turn"] == 2 and m["model_calls"] == 2 and m["shell_calls"] == 1
     assert m["finish_summary"] == "hello.txt written" and (h / "log" / "result.md").exists()
     assert m["version"] == freehand.__version__ and m["cost_known"] is True
     assert m["cost_usd"] == pytest.approx(2 * ((100 * 1e-5 + 900 * 1e-6) + 50 * 5e-5) + 1e-5, rel=0.05)
 
 
 def test_max_turns_limits_each_headless_run_after_resume(tmp_path):
-    srv = FakeResponses([[call("bash", k, command="true")] for k in range(1, 5)] + [[say("done")]])
+    srv = FakeResponses([[call("shell", k, command="true")] for k in range(1, 5)] + [[say("done")]])
     try:
         h = make_session(tmp_path, srv.url, max_turns=2)
         mod = load_runtime(h)
@@ -89,7 +89,7 @@ def test_max_turns_limits_each_headless_run_after_resume(tmp_path):
             m = meta(h)
             assert m["status"] == "stopped_max_turns"
             assert m["finish_summary"] == "max_turns=2 reached"
-            assert m["turn"] == m["model_calls"] == m["bash_calls"] == total
+            assert m["turn"] == m["model_calls"] == m["shell_calls"] == total
             assert len(srv.requests) == total
         assert mod.Agent(h).run() == 0
     finally:
@@ -102,7 +102,7 @@ def test_max_turns_limits_each_headless_run_after_resume(tmp_path):
 
 
 def test_max_turns_resets_for_each_submission_without_restarting(tmp_path):
-    srv = FakeResponses([[call("bash", k, command="true")] for k in range(1, 5)] + [[say("done")]])
+    srv = FakeResponses([[call("shell", k, command="true")] for k in range(1, 5)] + [[say("done")]])
     try:
         h = make_session(tmp_path, srv.url, max_turns=2)
         agent = load_runtime(h).Agent(h)
@@ -130,9 +130,9 @@ def test_prompt_names_the_real_transcript_path(tmp_path):
     assert f"Your editable context is stored in {h / 'transcript.json'}." in sent
     assert (f"so you can stay more focused and do better work. To view an image, add it as an input_image part to "
             f"{h / 'transcript.json'}; you will see it on the next turn.") in sent
-    assert "Tool: bash." in sent and "finish" not in sent
+    assert "Tool: shell." in sent and "finish" not in sent
     assert "When the task is done, reply without calling a tool" in sent
-    assert [t["name"] for t in srv.requests[0]["tools"]] == ["bash"]
+    assert [t["name"] for t in srv.requests[0]["tools"]] == ["shell"]
     assert "setsid" not in json.dumps(srv.requests[0]["tools"])     # not on macOS; nohup is everywhere
 
 
@@ -151,7 +151,7 @@ def test_gateway_model_names_get_the_builtin_price(tmp_path):
 
 
 def test_accounts_pin_the_gateway_deployment_but_keep_the_configured_name(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("ok")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url, model="gw-gpt-6-astra", pricing_per_token=None,
                          accounts={"gw-": "team-a"})
@@ -187,7 +187,7 @@ def test_api_key_is_sent_only_from_the_configured_variable(tmp_path, monkeypatch
 
 
 def test_unknown_model_shows_no_cost_and_known_model_uses_builtin_price(tmp_path):
-    script = [[call("bash", 1, command="true")], [say("ok")]]
+    script = [[call("shell", 1, command="true")], [say("ok")]]
     srv = FakeResponses(script)
     try:
         h = make_session(tmp_path, srv.url, pricing_per_token=None)       # model "fake": no built-in price
@@ -229,11 +229,11 @@ def test_context_suffix_edit_preserves_prefix_without_reloading_framework(tmp_pa
             "with (h / 'src' / 'agent.py').open('a') as f: f.write('\\ndef broken(:\\n')",
             "PY",
         ])
-        return [call("bash", 3, command=command)]
+        return [call("shell", 3, command=command)]
 
     srv = FakeResponses([
-        [call("bash", 1, command="echo hello > hello.txt && cat hello.txt")],
-        [call("bash", 2, command="echo dispensable-stage-two-detail && test -s hello.txt")],
+        [call("shell", 1, command="echo hello > hello.txt && cat hello.txt")],
+        [call("shell", 2, command="echo dispensable-stage-two-detail && test -s hello.txt")],
         compact_and_try_self_edit,
         [say("hello.txt verified")],
     ])
@@ -250,8 +250,8 @@ def test_context_suffix_edit_preserves_prefix_without_reloading_framework(tmp_pa
     sent = srv.requests[3]["input"]
     assert sent[:len(prefix)] == prefix
     assert sent[len(prefix)]["content"][0]["text"] == "Stage two complete; hello.txt verified."
-    assert not any(i.get("call_id") == "call_bash_2" for i in sent)
-    assert any(i.get("type") == "function_call_output" and i.get("call_id") == "call_bash_3" for i in sent)
+    assert not any(i.get("call_id") == "call_shell_2" for i in sent)
+    assert any(i.get("type") == "function_call_output" and i.get("call_id") == "call_shell_3" for i in sent)
     assert {i["call_id"] for i in sent if i.get("type") == "function_call"} == {
         i["call_id"] for i in sent if i.get("type") == "function_call_output"
     }
@@ -271,7 +271,7 @@ def test_context_suffix_edit_preserves_prefix_without_reloading_framework(tmp_pa
 
 def test_invalid_transcript_json_keeps_the_previous_context(tmp_path):
     srv = FakeResponses([
-        [call("bash", 1, command="echo 'not json' > \"$FREEHAND_SESSION/transcript.json\"")],
+        [call("shell", 1, command="echo 'not json' > \"$FREEHAND_SESSION/transcript.json\"")],
         [say("ok")],
     ])
     try:
@@ -424,7 +424,7 @@ def test_api_rejected_transcript_edit_restores_last_accepted_context(tmp_path, r
                 else:
                     send_sse(self, [{"type": rejection, **error}])
             else:
-                output = ([call("bash", 1, command=edit)] if len(requests) == 1 else
+                output = ([call("shell", 1, command=edit)] if len(requests) == 1 else
                           [say("recovered")])
                 reply(self, 200, {"id": f"resp{len(requests)}", "status": "completed", "output": output,
                                   "usage": {"input_tokens": 10, "output_tokens": 1}})
@@ -455,7 +455,7 @@ def test_api_rejected_transcript_edit_restores_last_accepted_context(tmp_path, r
     assert not any(i.get("call_id") == "orphan" for i in transcript(h))
     assert any("last accepted transcript was restored" in t for t in developer_texts(requests[2]["input"]))
     assert meta(h)["status"] == "done" and meta(h)["model_calls"] == 2
-    assert meta(h)["bash_calls"] == 1 and meta(h)["transcript_edit_pending"] is False
+    assert meta(h)["shell_calls"] == 1 and meta(h)["transcript_edit_pending"] is False
     journal = [json.loads(line) for line in (h / "log" / "journal.jsonl").read_text().splitlines()]
     assert len([item for item in journal if item["kind"] == "transcript_revert"]) == 1
     assert "; retrying in " not in (h / "log" / "harness.log").read_text()
@@ -501,8 +501,8 @@ IMAGE_INTO_TRANSCRIPT = "\n".join([
 ])
 
 
-def test_bash_timeout_kills_process_group(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="sleep 30; echo late", timeout_s=1)], [say("ok")]])
+def test_shell_timeout_kills_process_group(tmp_path):
+    srv = FakeResponses([[call("shell", 1, command="sleep 30; echo late", timeout_s=1)], [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url)
         assert load_runtime(h).Agent(h).run() == 0
@@ -514,8 +514,8 @@ def test_bash_timeout_kills_process_group(tmp_path):
 
 def test_the_model_views_an_image_by_adding_it_to_the_transcript(tmp_path):
     """Reappending the same screenshot keeps the reasoning prefix from each tool round."""
-    srv = FakeResponses([[call("bash", 1, command=IMAGE_INTO_TRANSCRIPT)],
-                         [call("bash", 2, command=IMAGE_INTO_TRANSCRIPT)],
+    srv = FakeResponses([[call("shell", 1, command=IMAGE_INTO_TRANSCRIPT)],
+                         [call("shell", 2, command=IMAGE_INTO_TRANSCRIPT)],
                          [say("seen")]])
     try:
         h = make_session(tmp_path, srv.url)
@@ -530,7 +530,7 @@ def test_the_model_views_an_image_by_adding_it_to_the_transcript(tmp_path):
         assert sent[:len(previous)] == previous
         reasoning, tool_call, tool_result, image = sent[len(previous):len(previous) + 4]
         assert reasoning["type"] == "reasoning" and reasoning["encrypted_content"] == f"enc{i}"
-        assert tool_call["type"] == "function_call" and tool_call["call_id"] == f"call_bash_{i + 1}"
+        assert tool_call["type"] == "function_call" and tool_call["call_id"] == f"call_shell_{i + 1}"
         assert tool_result["type"] == "function_call_output" and tool_result["call_id"] == tool_call["call_id"]
         assert image["role"] == "user" and image["content"][0]["type"] == "input_image"
         images.append(image["content"][0]["image_url"])
@@ -590,19 +590,19 @@ def test_rejected_reasoning_from_input_transformations_is_pruned_from_transcript
             if k == 0:
                 out = [
                     {"type": "reasoning", "id": "rs_0", "summary": [], "encrypted_content": "enc_0"},
-                    call("bash", 1, command=rewrite_cmd),
+                    call("shell", 1, command=rewrite_cmd),
                 ]
                 xform = None
             elif k == 1:
                 out = [] if empty else [
                     {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "enc_1"},
-                    call("bash", 2, command="true"),
+                    call("shell", 2, command="true"),
                 ]
                 xform = [{"type": "reasoning", "id": "rs_0", "action": "removed", "reason": "prefix_mismatch"}]
             elif k == 2:
                 out = [
                     {"type": "reasoning", "id": "rs_2", "summary": [], "encrypted_content": "enc_2"},
-                    call("bash", 3, command="true"),
+                    call("shell", 3, command="true"),
                 ]
                 xform = None
             else:
@@ -639,7 +639,7 @@ def test_rejected_reasoning_from_input_transformations_is_pruned_from_transcript
 
 
 def test_a_tool_that_raises_answers_the_model_instead_of_crashing(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="true"), call("bash", 2, command="true", timeout_s="soon")],
+    srv = FakeResponses([[call("shell", 1, command="true"), call("shell", 2, command="true", timeout_s="soon")],
                          [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url)
@@ -651,17 +651,17 @@ def test_a_tool_that_raises_answers_the_model_instead_of_crashing(tmp_path):
     finally:
         srv.close()
     outs = [i["output"] for i in transcript(h) if i.get("type") == "function_call_output"]
-    assert outs[0].startswith("bash: the tool call failed (") and "timeout_s must be a number" in outs[1]
+    assert outs[0].startswith("shell: the tool call failed (") and "timeout_s must be a number" in outs[1]
     assert meta(h)["status"] == "done" and meta(h)["crashes"] == 0
 
 
 def test_a_tool_call_left_without_a_result_is_repaired_on_resume(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="sleep 30", timeout_s=60)], [say("ok")]])
+    srv = FakeResponses([[call("shell", 1, command="sleep 30", timeout_s=60)], [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url)
         mod = load_runtime(h)
         agent = mod.Agent(h)
-        agent.tool_bash = lambda args, k: (_ for _ in ()).throw(KeyboardInterrupt())   # dies mid-command
+        agent.tool_shell = lambda args, k: (_ for _ in ()).throw(KeyboardInterrupt())   # dies mid-command
         with pytest.raises(KeyboardInterrupt):
             agent.run()
         agent.save_transcript(good=False)                    # what main() saves after a crash
@@ -677,7 +677,7 @@ def test_a_tool_call_left_without_a_result_is_repaired_on_resume(tmp_path):
 
 
 def test_a_reply_without_a_tool_call_ends_a_headless_run(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="true")], [say("all done")], [say("never asked")]])
+    srv = FakeResponses([[call("shell", 1, command="true")], [say("all done")], [say("never asked")]])
     try:
         h = make_session(tmp_path, srv.url)
         assert load_runtime(h).Agent(h).run() == 0
@@ -743,7 +743,7 @@ def test_image_rejected_by_the_api_is_dropped_instead_of_killing_the_run(tmp_pat
                 reply(self, 400, {"error": {"message": "The image data you provided does not represent a valid image.",
                                             "code": "invalid_value"}})
                 return
-            out = ([{"type": "function_call", "id": "fc1", "call_id": "c1", "name": "bash",
+            out = ([{"type": "function_call", "id": "fc1", "call_id": "c1", "name": "shell",
                      "arguments": json.dumps({"command": IMAGE_INTO_TRANSCRIPT})}] if "asked" not in state else
                    [say("recovered")])
             state["asked"] = True

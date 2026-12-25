@@ -15,7 +15,7 @@ def test_markdown_export_closes_a_command_that_never_received_a_result(tmp_path,
     (saved / "log").mkdir(exist_ok=True)
     (saved / ".state").mkdir(exist_ok=True)
     (saved / ".state" / "meta.json").write_text('{"model_calls": 1}')
-    entries = [{"kind": "tool_call", "tool": "bash", "args": json.dumps({"command": "sleep 10"})}]
+    entries = [{"kind": "tool_call", "tool": "shell", "args": json.dumps({"command": "sleep 10"})}]
     if continued:
         entries += [{"kind": "interrupt"}, {"kind": "assistant", "text": "The command was stopped."}]
     (saved / "log" / "journal.jsonl").write_text("\n".join(json.dumps(item) for item in entries))

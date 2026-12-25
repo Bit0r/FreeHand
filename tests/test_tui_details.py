@@ -32,7 +32,7 @@ def shown(log):
 def test_a_command_stopped_with_esc_reads_as_ran_and_stopped():
     r, log = screen()
     r("model_call", {"turn": 1})
-    r("tool_start", {"name": "bash", "args": {"command": "sleep 30; echo done"}})
+    r("tool_start", {"name": "shell", "args": {"command": "sleep 30; echo done"}})
     assert "Running 1 shell command…" in shown(log)
     r.interrupted()
     text = shown(log)
@@ -91,10 +91,10 @@ def test_context_says_whether_it_was_edited(tmp_path, monkeypatch):
 def test_a_command_typed_while_a_command_runs_leaves_its_line_to_finish():
     r, log = screen()
     r("model_call", {"turn": 1})
-    r("tool_start", {"name": "bash", "args": {"command": "sleep 15; echo step1"}})
+    r("tool_start", {"name": "shell", "args": {"command": "sleep 15; echo step1"}})
     r.command("/model")
     r.info(Text("/model runs once the model is done", style="dim"))
-    r("tool_end", {"name": "bash", "args": {"command": "sleep 15; echo step1"},
+    r("tool_end", {"name": "shell", "args": {"command": "sleep 15; echo step1"},
                    "result": "step1\n[exit 0 · 15.2s]"})
     r.close_turn(Text("Worked for 25s"))
     text = shown(log)
@@ -171,7 +171,7 @@ def test_esc_esc_clears_the_input_and_up_brings_it_back(tmp_path):
 
 
 def test_messages_a_stop_left_unsent_go_back_into_the_input_before_what_is_typed(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="echo $$ > pid; sleep 30")]])
+    srv = FakeResponses([[call("shell", 1, command="echo $$ > pid; sleep 30")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)
@@ -196,7 +196,7 @@ def test_messages_a_stop_left_unsent_go_back_into_the_input_before_what_is_typed
 
 
 def test_up_on_an_empty_input_takes_back_a_queued_message_before_the_model_reads_it(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="echo $$ > pid; sleep 3")], [say("done")]])
+    srv = FakeResponses([[call("shell", 1, command="echo $$ > pid; sleep 3")], [say("done")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)

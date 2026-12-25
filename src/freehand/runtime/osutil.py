@@ -1,4 +1,4 @@
-"""Where Windows and POSIX differ for Freehand: which bash runs commands, how a command is stopped together with
+"""Where Windows and POSIX differ for Freehand: which shell runs commands, how a command is stopped together with
 everything it started, advisory file locks, and replacing a file another process may have open.
 
 Standard library only, Python 3.9 (see agent.py). On POSIX every function here does what the code it replaced did.
@@ -67,19 +67,24 @@ def _kernel32() -> Any:
     return _k32
 
 
-# ---- bash ---------------------------------------------------------------------------------------------------------- #
+# ---- shell ---------------------------------------------------------------------------------------------------------- #
 def _is_wsl_launcher(path: str) -> bool:
     """bash.exe in System32 (or the Store's alias) starts WSL: another file system and other tools, not this one."""
     low = path.replace("/", "\\").lower()
     return "\\system32\\" in low or "\\sysnative\\" in low or "\\windowsapps\\" in low
 
 
-def find_bash() -> str | None:
+def find_shell() -> str | None:
     """The shell commands run in, or None when there is none. On Windows this is Git Bash: FREEHAND_BASH when set,
-    else the bash.exe of the Git for Windows that `git` on PATH belongs to, else its usual install directories, else
+    else the bash.exe of Git for Windows that `git` on PATH belongs to, else its usual install directories, else
     a bash on PATH that is not the WSL launcher."""
     if not WINDOWS:
-        return shutil.which("bash") or shutil.which("sh")
+        named = os.environ.get("SHELL")
+        if named:
+            found = shutil.which(named)
+            if found:
+                return found
+        return shutil.which("fish") or shutil.which("bash") or shutil.which("sh")
     named = os.environ.get(BASH_ENV)
     if named:
         return named if not _is_wsl_launcher(named) and Path(named).is_file() else None
@@ -101,8 +106,8 @@ def find_bash() -> str | None:
     return found if found and not _is_wsl_launcher(found) else None
 
 
-def bash_env(env: dict[str, str]) -> dict[str, str]:
-    """The environment for `bash -lc`. Git Bash's login profile changes to $HOME unless CHERE_INVOKING is set, and a
+def shell_env(env: dict[str, str]) -> dict[str, str]:
+    """The environment for `the selected shell with -lc`. Git Bash's login profile changes to $HOME unless CHERE_INVOKING is set, and a
     command must start in the working directory it was given."""
     if WINDOWS:
         env.setdefault("CHERE_INVOKING", "1")
@@ -110,7 +115,7 @@ def bash_env(env: dict[str, str]) -> dict[str, str]:
 
 
 COMMAND_ENV = "__FREEHAND_COMMAND"
-# What Git Bash is asked to run instead of the command itself; neither has a backslash (see bash_argv). The text is
+# What Git Bash is asked to run instead of the command itself; neither has a backslash (see shell_argv). The text is
 # kept in a variable of the shell, not of its environment, so that a syntax error quotes the command and nothing else.
 _EVAL = '__fh=$__FREEHAND_COMMAND; unset __FREEHAND_COMMAND; eval "$__fh"'
 _EVAL_FILE = ('__fh=$(<"$__FREEHAND_COMMAND_FILE"); rm -f "$__FREEHAND_COMMAND_FILE"; unset __FREEHAND_COMMAND_FILE; '
@@ -118,10 +123,10 @@ _EVAL_FILE = ('__fh=$(<"$__FREEHAND_COMMAND_FILE"); rm -f "$__FREEHAND_COMMAND_F
 _ENV_VALUE_MAX = 30000              # Windows: 32767 characters for one variable, and for a whole command line
 
 
-def bash_argv(shell: str, command: str, env: dict[str, str], login: bool = True) -> list[str]:
+def shell_argv(shell: str, command: str, env: dict[str, str], login: bool = True) -> list[str]:
     """The arguments that make *shell* run *command*; *env* is the environment the shell will be started with.
 
-    POSIX: `bash -lc command`. On Windows the command cannot be an argument: Git Bash reads its command line by
+    POSIX: `the selected shell with -lc command`. On Windows the command cannot be an argument: Git Bash reads its command line by
     rules of its own, under which two backslashes inside quotes are one, so `printf 'a\\\\b'` would print a\\b. The
     command travels in the environment instead (in a file when it is too long for that) and bash is told to eval
     it; the variable has left the environment before the command starts."""

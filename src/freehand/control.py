@@ -51,7 +51,7 @@ def doing(event: dict[str, Any], was: dict[str, Any] | None) -> dict[str, Any] |
         line = description or next((ln.strip() for ln in str(args.get("command") or "").splitlines() if ln.strip()), "")
         if description:
             label = {"label": description}
-        return ({"kind": "command", "text": line[:160], **label} if event.get("name") == "bash"
+        return ({"kind": "command", "text": line[:160], **label} if event.get("name") == "shell"
                 else {"kind": "tool", "text": str(event.get("name") or ""), **label})
     if kind == "retry":
         return {"kind": "retrying", **label}
@@ -227,15 +227,15 @@ def history(d: Path, records: list[dict[str, Any]] | None = None, first: int = 0
             out.append({"type": "turn_end", "status": e["status"], "summary": e["summary"], "at": e.get("ts")})
         elif k == "changes":
             out.append({"type": "changes", "files": e["files"], "commit": e.get("commit"), "to": e.get("to")})
-        elif k in ("bash", "apply_patch", "view_image", "request_user_input"):
+        elif k in ("shell", "apply_patch", "view_image", "request_user_input"):
             r = e.get("result") or {}
             args = e["args"] if "_truncated" not in e["args"] else {"command": e["args"]["_truncated"]}
             entry = {"type": "tool", "name": k, "args": args, "done": bool(r), "ok": True, "status": "",
                      "at": r.get("ts")}
-            if k == "bash" and r:
+            if k == "shell" and r:
                 took = f"{float(r.get('duration_s') or 0):.1f}s"
                 ok = r.get("exit_code") == 0 and not r.get("killed")
-                entry.update(output=clip(export.bash_output(e).rstrip("\n")), ok=ok,
+                entry.update(output=clip(export.shell_output(e).rstrip("\n")), ok=ok,
                              status=(f"killed after {took}" if r.get("killed") else took if ok
                                      else f"exit {r.get('exit_code')} · {took}"))
             elif k == "request_user_input" and r:
@@ -459,7 +459,7 @@ class Controller:
                 "model_calls": m.get("model_calls", 0),
                 "since": self.asked_at if self.busy else self.elsewhere_since if self.elsewhere else None,
                 "steer": bool(hasattr(self.agent.provider, "steerable") and self.agent.provider.steerable(self.agent)),
-                "commands": m.get("bash_calls", 0), "items": len(self.agent.items),
+                "commands": m.get("shell_calls", 0), "items": len(self.agent.items),
                 "undo_off": self.snaps.disabled, "queued": queued,
                 "questions": self.questions.snapshot(),
                 "queued_messages": waiting, "pending": dict(self.pending)}
@@ -600,14 +600,14 @@ class Controller:
                 self.emit({"type": "block_end"})
         elif kind == "tool_start":
             self.emit({"type": "tool_start", "name": data["name"], "args": data["args"]})
-            if data["name"] == "bash":
+            if data["name"] == "shell":
                 self.follow_output()
         elif kind == "tool_end":
             if self.tail:
                 self.tail.set()
             output, ok, status = str(data["result"]), True, ""
-            if data["name"] == "bash":
-                output, ok, status = ui.bash_parts(output)
+            if data["name"] == "shell":
+                output, ok, status = ui.shell_parts(output)
             elif data["name"] == "request_user_input":
                 status, output = questions.receipt(output)
                 ok = bool(status)
@@ -703,7 +703,7 @@ class Controller:
                 self.elsewhere = True
                 raise ControlError("The model is working on this session in another Freehand window or terminal. "
                                    "Your message stays in the input: send it once that turn is done.")
-            if osutil.WINDOWS and not osutil.find_bash():
+            if osutil.WINDOWS and not osutil.find_shell():
                 raise ControlError(f"Freehand needs Git Bash: {osutil.NO_BASH}. Then restart Freehand and send again.")
             problem = session.credentials_problem(self.agent.cfg)
             if problem:

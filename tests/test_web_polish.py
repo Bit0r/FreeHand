@@ -15,7 +15,7 @@ def turn(commands, changed=True):
     at = 1732500000
     events = [{"type": "user", "n": 0, "at": at, "text": "fix the rates"}]
     for i, command in enumerate(commands):
-        events.append({"type": "tool", "at": at + 1 + i, "name": "bash", "args": {"command": command}, "ok": True,
+        events.append({"type": "tool", "at": at + 1 + i, "name": "shell", "args": {"command": command}, "ok": True,
                        "output": "fine", "status": "0.1s"})
     events.append({"type": "assistant", "at": at + 20, "text": "Fixed: **convert** divides now."})
     if changed:
@@ -396,13 +396,13 @@ def test_while_the_model_works_its_line_stays_at_the_foot_and_what_it_says_comes
     assert page.eval(order) == ["you", "say:First", "line"]
     # it comes in softly, once
     assert page.eval("log.querySelector('.say').classList.contains('fresh')")
-    show({"type": "tool_start", "name": "bash", "args": {"command": "ls"}})
+    show({"type": "tool_start", "name": "shell", "args": {"command": "ls"}})
     assert page.eval(order) == ["you", "say:First", "line"]            # nothing moves when a command starts
-    show({"type": "tool_end", "name": "bash", "ok": True, "output": "a b", "status": "0.1s"})
+    show({"type": "tool_end", "name": "shell", "ok": True, "output": "a b", "status": "0.1s"})
     show({"type": "model_call", "turn": 2})
     say("Then I read the code.")
     assert page.eval(order) == ["you", "say:First", "say:Then", "line"]
-    show({"type": "tool_start", "name": "bash", "args": {"command": "cat a"}})
+    show({"type": "tool_start", "name": "shell", "args": {"command": "cat a"}})
     assert page.eval(order) == ["you", "say:First", "say:Then", "line"]
     assert page.eval("log.querySelectorAll('.turn.live [data-kind=tool]').length") == 2
     # a message sent meanwhile goes in above the line too
@@ -411,7 +411,7 @@ def test_while_the_model_works_its_line_stays_at_the_foot_and_what_it_says_comes
     page.eval("log.querySelector('.note.queued').remove()")
     # over: the line heads the turn and says how long it worked, what was said on the way folds into it, and the
     # answer stays under it
-    show({"type": "tool_end", "name": "bash", "ok": True, "output": "code", "status": "0.1s"})
+    show({"type": "tool_end", "name": "shell", "ok": True, "output": "code", "status": "0.1s"})
     show({"type": "model_call", "turn": 3})
     say("All good.")
     assert page.eval(order) == ["you", "say:First", "say:Then", "say:All", "line"]

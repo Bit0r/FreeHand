@@ -183,7 +183,7 @@ def test_in_the_desktop_app_a_finished_session_notifies_through_the_app(tmp_path
 
 
 def test_the_drawer_leaves_the_input_in_sight_and_closes_from_beside_it(tmp_path, isolated_home, page):
-    srv = FakeResponses([[call("bash", 1, command="echo hi > made.txt")], [say("made it")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi > made.txt")], [say("made it")]])
     httpd, hub = serve(tmp_path, srv.url, page)
     clear = """(() => { const d = $('drawer').getBoundingClientRect();
         return ['send', 'model', 'composer'].every((id) => $(id).getBoundingClientRect().right <= d.left + 0.5); })()"""
@@ -224,8 +224,8 @@ def test_overview_changes_follow_a_running_turn_and_an_undo(tmp_path, isolated_h
         release_reply.wait(20)
         return [say("made one")]
 
-    srv = FakeResponses([[call("bash", 1, command="echo 1 > a1 && echo 2 > a2")], [say("made two")],
-                         [call("bash", 2, command="echo 3 > b1")], finish])
+    srv = FakeResponses([[call("shell", 1, command="echo 1 > a1 && echo 2 > a2")], [say("made two")],
+                         [call("shell", 2, command="echo 3 > b1")], finish])
     work = tmp_path / "work"                              # not the home the fixture made beside it
     work.mkdir()
     httpd, hub = serve(work, srv.url, page)
@@ -628,7 +628,7 @@ def test_keys_toggle_the_sidebar_list_the_keys_rename_and_return_from_menus(tmp_
 
 
 def test_the_conversation_is_not_read_out_word_by_word_and_every_button_has_a_name(tmp_path, isolated_home, page):
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("All done.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("All done.")]])
     httpd, hub = serve(tmp_path, srv.url, page)
     try:
         page.eval("view.images.push({name: 'a.png', data: '', url: 'data:,'}); drawThumbs()")
@@ -740,7 +740,7 @@ def test_an_image_queued_mid_turn_is_withdrawn_restored_and_delivered(tmp_path, 
     def held(body):
         entered.set()
         assert release.wait(20)
-        return [call("bash", 1, command="echo hi")]
+        return [call("shell", 1, command="echo hi")]
 
     srv = FakeResponses([held, [say("Saw the screenshot.")]])
     httpd, hub = serve(tmp_path, srv.url, page)
@@ -773,7 +773,7 @@ def test_an_image_queued_mid_turn_is_withdrawn_restored_and_delivered(tmp_path, 
 
 
 def test_stopping_returns_a_queued_image_to_the_composer(tmp_path, isolated_home, page):
-    srv = FakeResponses([[call("bash", 1, command="echo begun; sleep 30")]])
+    srv = FakeResponses([[call("shell", 1, command="echo begun; sleep 30")]])
     httpd, hub = serve(tmp_path, srv.url, page)
     try:
         send(page, "wait")

@@ -930,10 +930,10 @@ function addTool(name, args) {
     run.open = true;
   }
   const summary = el("summary");
-  const description = name === "bash" ? toolDescription(args) : "";
+  const description = name === "shell" ? toolDescription(args) : "";
   const cmd = el("span", description ? "cmd description" : "cmd");
   if (description) cmd.textContent = description;
-  else if (name === "bash") cmd.append(icon("prompt"), String(args.command ?? ""));
+  else if (name === "shell") cmd.append(icon("prompt"), String(args.command ?? ""));
   else if (name === "request_user_input") {
     cmd.textContent = Array.isArray(args?.questions) ? args.questions.map((q) => q?.title).join(" · ") : "Question";
   } else cmd.textContent = `${name} ${JSON.stringify(args)}`;
@@ -946,7 +946,7 @@ function addTool(name, args) {
     // Keep the executed source separate from its human-facing title, never replace or abbreviate it.
     const source = el("pre", "raw-command", String(args.command ?? ""));
     source.tabIndex = 0;
-    source.setAttribute("aria-label", "Bash command");
+    source.setAttribute("aria-label", "Shell command");
     box.append(source);
   }
   const output = el("pre", "tool-output");
@@ -1865,7 +1865,7 @@ function showEvent(ev) {
     case "shell": {
       if (view.shelling) { view.shelling = null; notice(""); }
       closeBlocks();
-      const tool = addTool("bash", { command: ev.command });
+      const tool = addTool("shell", { command: ev.command });
       tool.box.classList.add("shell");
       endTool(tool, { ok: ev.rc === 0, status: ev.rc === 0 ? "you ran this" : `you ran this · exit ${ev.rc}`,
                       output: ev.output });
@@ -6212,7 +6212,7 @@ const SETTINGS_HEADS = {
   shortcuts: ["Shortcuts", "Keys for what you do most. Choose one and press the new keys."],
   account: ["Models", "The model new conversations use, and how Freehand reaches it. Open conversations keep theirs."],
   context: ["Context", "What happens when a long conversation outgrows the model's context window."],
-  mcp: ["MCP servers", "Tools from MCP servers. The model reaches them from bash with freehand mcp."],
+  mcp: ["MCP servers", "Tools from MCP servers. The model reaches them from shell with freehand mcp."],
   skills: ["Skills", "Instructions you keep for particular kinds of task, read by the model when one matches."],
   usage: ["Usage", "What your conversations cost, estimated from the tokens they used."],
   workspaces: ["Workspaces", "Folders Freehand made so a conversation could work apart from your checkout."],
@@ -6599,7 +6599,7 @@ async function openSettings(tab = null, adding = null) {
         mark.alt = "";
         const words = el("div");
         words.append(el("b", "", `Freehand ${data.version}`),
-                     el("span", "", "One loop, one bash tool, and a transcript the model edits itself."));
+                     el("span", "", "One loop, one shell tool, and a transcript the model edits itself."));
         hero.append(mark, words);
         pane.append(hero, el("h3", "", "Where things are"));
         for (const [label, path] of [["Settings", data.paths.config], ["Conversations", data.paths.sessions]]) {

@@ -145,7 +145,7 @@ def _image_file(raw: str, cwd: Path, *, shell_escaped: bool) -> Path | None:
         return _image_file(raw[1] + ":" + raw[2:], cwd, shell_escaped=shell_escaped)
     if PureWindowsPath(raw).is_absolute():
         if sys.platform == "win32":
-            # Typed as in Git Bash, with its spaces escaped; every other backslash is a separator here.
+            # Typed as in Git Shell, with its spaces escaped; every other backslash is a separator here.
             return existing(raw.replace("\\ ", " "), cwd) if shell_escaped and "\\ " in raw else None
         # Terminal can paste Windows paths into WSL unchanged; wslpath knows the actual drive and UNC mounts.
         if sys.platform != "linux":
@@ -389,11 +389,12 @@ def run_shell(command: str, cwd: Path, max_chars: int = 40000,
     """Run the person's own `!command` in their shell environment. Returns (exit code, output, middle-truncated).
     *started* is given the process, so that it can be stopped (the page's Esc); it runs in a group of its own, so
     stopping it stops what it started too. *output* gets the output as it comes, for the screen to show it live."""
-    bash = osutil.find_bash()
-    if bash is None and osutil.WINDOWS:
-        return 127, f"bash: {osutil.NO_BASH}"
-    env = osutil.bash_env(dict(os.environ))
-    proc = osutil.popen(osutil.bash_argv(bash or "bash", command, env), cwd=cwd, stdout=subprocess.PIPE,
+    shell = osutil.find_shell()
+    if shell is None:
+        return 127, (f"shell: {osutil.NO_BASH}" if osutil.WINDOWS
+                     else "shell: no usable shell was found on PATH")
+    env = osutil.shell_env(dict(os.environ))
+    proc = osutil.popen(osutil.shell_argv(shell, command, env), cwd=cwd, stdout=subprocess.PIPE,
                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
     if started:
         started(proc)

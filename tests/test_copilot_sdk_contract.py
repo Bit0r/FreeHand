@@ -53,7 +53,7 @@ def test_native_sdk_preserves_prompt_tools_history_and_one_call_per_turn(tmp_pat
     from copilot import rpc
     from copilot._cli_download import get_cached_cli_path
     assert get_cached_cli_path(), "Download the pinned SDK runtime before running this offline test"
-    srv = FakeChat([{"content": "Searching.", "tool_calls": [("bash", {"command": "pwd"})]}, {"content": "done"}])
+    srv = FakeChat([{"content": "Searching.", "tool_calls": [("shell", {"command": "pwd"})]}, {"content": "done"}])
     original_options = copilot_bridge.options
     def options():
         params = original_options()
@@ -75,7 +75,7 @@ def test_native_sdk_preserves_prompt_tools_history_and_one_call_per_turn(tmp_pat
             await client.delete_session(signin.session_id)
             request = {"model": "offline-model", "prompt": "Exact Freehand prompt.",
                        "items": [{"role": "user", "content": "Please inspect."}],
-                       "tools": [{"name": "bash", "description": "Exact tool description.",
+                       "tools": [{"name": "shell", "description": "Exact tool description.",
                                   "parameters": {"type": "object", "properties": {"command": {"type": "string"}},
                                                  "required": ["command"]}}]}
             output = await asyncio.wait_for(copilot_bridge.call(client, rpc, request, lambda m: None), 30)

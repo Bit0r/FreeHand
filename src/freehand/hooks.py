@@ -3,12 +3,12 @@
 Hooks let the person wire notifications, audit logs or policy checks without changing the model's tools or prompt:
 
     {"hooks": {
-        "pre_bash":  [{"command": "~/.freehand/hooks/check.sh", "timeout_s": 10}],
-        "post_bash": ["~/.freehand/hooks/log.sh"],
+        "pre_shell":  [{"command": "~/.freehand/hooks/check.sh", "timeout_s": 10}],
+        "post_shell": ["~/.freehand/hooks/log.sh"],
         "post_turn": ["~/.freehand/hooks/notify.sh"]
     }}
 
-Each hook receives a JSON event object on stdin. A non-zero exit from `pre_bash` blocks the command and returns its
+Each hook receives a JSON event object on stdin. A non-zero exit from `pre_shell` blocks the command and returns its
 stderr (or stdout) to the model as the refusal reason; other hooks are observational and never fail a turn.
 Freehand waits for the hook command itself; processes it starts in the background keep running after it exits.
 
@@ -29,7 +29,7 @@ from typing import Any, Callable
 from freehand import session
 from freehand.runtime import osutil
 
-EVENTS = ("on_session_start", "on_session_end", "pre_bash", "post_bash", "post_turn")
+EVENTS = ("on_session_start", "on_session_end", "pre_shell", "post_shell", "post_turn")
 DEFAULT_TIMEOUT_S = 15.0
 DEFAULT_FOOTER_TIMEOUT_S = 5.0
 MAX_TIMEOUT_S = 120.0
@@ -119,14 +119,11 @@ def _run_shell_json(command: str, payload: dict[str, Any], timeout_s: float,
                     cwd: Path | None = None) -> tuple[int, str, str]:
     """Run *command* with *payload* JSON on stdin via temporary files so background children never stall EOF."""
     # Hooks and the personal footer must use the same shell as the session, not cmd.exe.
-    env = None
-    argv: str | list[str] = command
-    if osutil.WINDOWS:
-        bash = osutil.find_bash()
-        if not bash:
-            raise OSError(osutil.NO_BASH)
-        env = dict(os.environ)
-        argv = osutil.bash_argv(bash, command, env, login=False)
+    shell = osutil.find_shell()
+    if not shell:
+        raise OSError(osutil.NO_BASH)
+    env = osutil.shell_env(dict(os.environ))
+    argv = osutil.shell_argv(shell, command, env, login=False)
     body = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
     # Files, not pipes: run() waits for EOF on captured pipes, which a background process the hook started
     # keeps open long after the hook itself exited, so the hook would be waited on until its timeout.
@@ -136,7 +133,7 @@ def _run_shell_json(command: str, payload: dict[str, Any], timeout_s: float,
         stdin.write(body)
         stdin.seek(0)
         done = subprocess.run(
-            argv, shell=not osutil.WINDOWS, env=env, stdin=stdin, stdout=stdout, stderr=stderr,
+            argv, shell=False, env=env, stdin=stdin, stdout=stdout, stderr=stderr,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=timeout_s, cwd=str(cwd) if cwd and cwd.is_dir() else None,
         )
@@ -286,13 +283,13 @@ def attach(agent: Any, session_dir: Path, cwd: Path) -> None:
     """Wire user hooks onto *agent* without making runtime/ depend on hooks.py."""
     sid = session_dir.name
 
-    def pre_bash(command: str) -> str | None:
-        return run_event("pre_bash", {"session": sid, "cwd": str(cwd), "command": command}, cwd=cwd, blocking=True)
+    def pre_shell(command: str) -> str | None:
+        return run_event("pre_shell", {"session": sid, "cwd": str(cwd), "command": command}, cwd=cwd, blocking=True)
 
-    def post_bash(command: str, exit_code: int, duration_s: float) -> None:
-        run_event("post_bash", {"session": sid, "cwd": str(cwd), "command": command, "exit_code": exit_code,
+    def post_shell(command: str, exit_code: int, duration_s: float) -> None:
+        run_event("post_shell", {"session": sid, "cwd": str(cwd), "command": command, "exit_code": exit_code,
                                 "duration_s": round(duration_s, 3)}, cwd=cwd, blocking=False)
 
-    agent.pre_bash_hook = pre_bash
-    agent.post_bash_hook = post_bash
+    agent.pre_shell_hook = pre_shell
+    agent.post_shell_hook = post_shell
     run_event("on_session_start", {"session": sid, "cwd": str(cwd)}, cwd=cwd, blocking=False)

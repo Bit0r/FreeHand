@@ -368,8 +368,8 @@ def test_pending_message_stays_below_streaming_work_and_expands_full_text(page, 
     queue_text(page, text)
     page.eval("window.originalWaiting=view.waiting[0]; "
               "show({type:'assistant',text:'Another progress message'}); "
-              "show({type:'tool_start',name:'bash',args:{command:'echo hi'}}); "
-              "show({type:'tool_end',name:'bash',output:'hi',ok:true}); "
+              "show({type:'tool_start',name:'shell',args:{command:'echo hi'}}); "
+              "show({type:'tool_end',name:'shell',output:'hi',ok:true}); "
               "show({type:'assistant',text:'More progress'}); "
               "show({type:'turn_end',status:'replied',summary:''})")
     assert page.eval("view.waiting[0] === originalWaiting && !log.contains(originalWaiting)")

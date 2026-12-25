@@ -26,13 +26,13 @@ def wait_for(condition, seconds=20.0):
 
 # ---- bash ---------------------------------------------------------------------------------------------------------- #
 def test_a_command_starts_in_the_directory_it_was_given_and_kill_tree_ends_what_it_started(tmp_path):
-    bash = osutil.find_bash()
+    bash = osutil.find_shell()
     assert bash, "the tests need bash (Git Bash on Windows)"
     late = tmp_path / "late.txt"
     # The background sleep is a grandchild: ending only bash would leave it to write the file.
     script = "pwd > here.txt; (sleep 3; echo late > late.txt) & sleep 60"
     proc = osutil.popen([bash, "-lc", script], cwd=str(tmp_path), stdin=subprocess.DEVNULL,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=osutil.bash_env(dict(os.environ)))
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=osutil.shell_env(dict(os.environ)))
     try:
         assert wait_for((tmp_path / "here.txt").exists)
         assert wait_for(lambda: (tmp_path / "here.txt").read_text().strip() != "")
@@ -62,8 +62,8 @@ EXACT = [
 
 
 def run_bash(argv_for, command, cwd):
-    env = osutil.bash_env(dict(os.environ))
-    done = subprocess.run(argv_for(osutil.find_bash(), command, env), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+    env = osutil.shell_env(dict(os.environ))
+    done = subprocess.run(argv_for(osutil.find_shell(), command, env), cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return done.returncode, done.stdout.decode("utf-8")
 
@@ -77,30 +77,30 @@ def test_bash_gets_a_command_exactly_as_written_backslashes_and_quotes_included(
     """Git Bash halves the backslashes of a command passed as an argument, so on Windows the command travels in the
     environment and is evaluated. Either way the command must do what it says."""
     want = (7 if "exit 7" in command else 0, lines.replace("|", "\n"))
-    assert run_bash(osutil.bash_argv, command, tmp_path) == want                  # how this system runs it
+    assert run_bash(osutil.shell_argv, command, tmp_path) == want                  # how this system runs it
     assert run_bash(evaluated, command, tmp_path) == want                         # how Windows runs it
 
 
 def test_a_command_too_long_for_the_environment_is_read_from_a_file_that_is_then_removed(tmp_path):
     body = 'line \\\\ "x" 中文\n' * 4000
     command = f"cat > copy.txt <<'EOF'\n{body}EOF\n" + 'echo "done [${__FREEHAND_COMMAND_FILE-unset}]"'
-    env = osutil.bash_env(dict(os.environ))
-    argv = evaluated(osutil.find_bash(), command, env)
+    env = osutil.shell_env(dict(os.environ))
+    argv = evaluated(osutil.find_shell(), command, env)
     passed = Path(env["__FREEHAND_COMMAND_FILE"])
     assert passed.is_file() and command not in argv
     done = subprocess.run(argv, cwd=str(tmp_path), env=env, stdin=subprocess.DEVNULL, capture_output=True)
     assert (done.returncode, done.stdout.decode()) == (0, "done [unset]\n")
     assert (tmp_path / "copy.txt").read_bytes().decode("utf-8") == body
     assert not passed.exists()
-    assert run_bash(osutil.bash_argv, "echo short", tmp_path) == (0, "short\n")
+    assert run_bash(osutil.shell_argv, "echo short", tmp_path) == (0, "short\n")
 
 
 def test_a_background_command_outlives_the_command_that_started_it(tmp_path):
     """`nohup server &` is how a session starts something that keeps running: stopping is for what is still attached."""
-    bash = osutil.find_bash()
+    bash = osutil.find_shell()
     proc = osutil.popen([bash, "-lc", "(sleep 2; echo done > survived.txt) > /dev/null 2>&1 &"], cwd=str(tmp_path),
                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                        env=osutil.bash_env(dict(os.environ)))
+                        env=osutil.shell_env(dict(os.environ)))
     assert proc.wait(30) == 0
     del proc
     assert wait_for((tmp_path / "survived.txt").exists)
@@ -121,25 +121,25 @@ def test_windows_finds_git_bash_and_never_the_wsl_launcher(tmp_path, monkeypatch
     (system32 / "bash.exe").write_text("")
     found = {"git": str(git_root / "cmd" / "git.exe"), "bash": str(system32 / "bash.exe")}
     monkeypatch.setattr(osutil.shutil, "which", lambda name: found.get(name))
-    assert osutil.find_bash() == str(bash.resolve())            # beside git, although WSL's bash.exe is first on PATH
+    assert osutil.find_shell() == str(bash.resolve())            # beside git, although WSL's bash.exe is first on PATH
     found.pop("git")
-    assert osutil.find_bash() is None                           # only the WSL launcher: not a shell for this system
+    assert osutil.find_shell() is None                           # only the WSL launcher: not a shell for this system
     monkeypatch.setenv(osutil.BASH_ENV, found["bash"])
-    assert osutil.find_bash() is None
+    assert osutil.find_shell() is None
     monkeypatch.delenv(osutil.BASH_ENV)
     monkeypatch.setenv("ProgramFiles", str(tmp_path))
-    assert osutil.find_bash() == str(bash)                      # the usual install folder, with git not on PATH
+    assert osutil.find_shell() == str(bash)                      # the usual install folder, with git not on PATH
     other = tmp_path / "other-bash.exe"
     monkeypatch.setenv(osutil.BASH_ENV, str(other))
-    assert osutil.find_bash() is None                           # named, and not there: said, not silently replaced
+    assert osutil.find_shell() is None                           # named, and not there: said, not silently replaced
     other.write_text("")
-    assert osutil.find_bash() == str(other)
+    assert osutil.find_shell() == str(other)
 
 
 def test_git_bash_is_told_not_to_change_directory_and_posix_gets_its_environment_untouched(monkeypatch):
-    assert "CHERE_INVOKING" not in osutil.bash_env({"A": "1"}) or osutil.WINDOWS
+    assert "CHERE_INVOKING" not in osutil.shell_env({"A": "1"}) or osutil.WINDOWS
     monkeypatch.setattr(osutil, "WINDOWS", True)
-    assert osutil.bash_env({"A": "1"}) == {"A": "1", "CHERE_INVOKING": "1"}
+    assert osutil.shell_env({"A": "1"}) == {"A": "1", "CHERE_INVOKING": "1"}
 
 
 def test_without_git_bash_on_windows_the_tool_says_what_to_install(tmp_path, monkeypatch):
@@ -148,8 +148,8 @@ def test_without_git_bash_on_windows_the_tool_says_what_to_install(tmp_path, mon
     agent = Agent(make_session(tmp_path, "http://127.0.0.1:1"))
     agent.start()
     monkeypatch.setattr(osutil, "WINDOWS", True)
-    monkeypatch.setattr(osutil, "find_bash", lambda: None)
-    out = agent.tool_bash({"command": "echo hi"}, 1)
+    monkeypatch.setattr(osutil, "find_shell", lambda: None)
+    out = agent.tool_shell({"command": "echo hi"}, 1)
     assert "Git for Windows" in out and "not run" in out
 
 
@@ -176,7 +176,8 @@ def test_a_lock_held_by_another_process_is_seen_and_waited_for(tmp_path):
     path = tmp_path / "x.lock"
     code = ("import sys, time; from freehand.runtime import osutil; f = open(sys.argv[1], 'a+'); osutil.lock(f); "
             "print('locked', flush=True); time.sleep(1.5)")
-    holder = subprocess.Popen([sys.executable, "-c", code, str(path)], stdout=subprocess.PIPE, text=True)
+    holder = subprocess.Popen([sys.executable, "-c", code, str(path)], stdout=subprocess.PIPE, text=True,
+                               env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")})
     try:
         assert holder.stdout.readline().strip() == "locked"
         with open(path, "a+") as mine:
@@ -371,10 +372,10 @@ def test_no_git_bash_cannot_fall_back_to_cmd(monkeypatch, tmp_path):
     from freehand import hooks
     monkeypatch.setattr(hooks, 'configured', lambda event: [{'command': 'echo demo', 'timeout_s': 1}])
     monkeypatch.setattr(osutil, 'WINDOWS', True)
-    monkeypatch.setattr(osutil, 'find_bash', lambda: None)
+    monkeypatch.setattr(osutil, 'find_shell', lambda: None)
     monkeypatch.setattr(subprocess, 'run', lambda *args, **kwargs: pytest.fail('must not launch another shell'))
-    assert 'Git for Windows' in hooks.run_event('pre_bash', {}, tmp_path, blocking=True)
-    assert hooks.run_event('post_bash', {}, tmp_path) is None
+    assert 'Git for Windows' in hooks.run_event('pre_shell', {}, tmp_path, blocking=True)
+    assert hooks.run_event('post_shell', {}, tmp_path) is None
 
 
 def test_git_bash_pasted_drive_path(tmp_path, monkeypatch):
@@ -443,11 +444,11 @@ def test_windows_personal_status_uses_git_bash_and_no_console(monkeypatch, tmp_p
     from types import SimpleNamespace
     spec = {"command": "printf '%s' '当前目录'", "timeout_s": 3}
     monkeypatch.setattr(osutil, "WINDOWS", True)
-    monkeypatch.setattr(osutil, "find_bash", lambda: "C:/Program Files/Git/bin/bash.exe")
+    monkeypatch.setattr(osutil, "find_shell", lambda: "C:/Program Files/Git/bin/bash.exe")
     monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
 
     def run(argv, **kwargs):
-        assert not kwargs["shell"] and argv[:2] == [osutil.find_bash(), "-c"]
+        assert not kwargs["shell"] and argv[:2] == [osutil.find_shell(), "-c"]
         assert kwargs["env"][osutil.COMMAND_ENV] == spec["command"]
         assert kwargs["creationflags"] == subprocess.CREATE_NO_WINDOW
         assert kwargs["cwd"] == str(tmp_path)
@@ -456,5 +457,5 @@ def test_windows_personal_status_uses_git_bash_and_no_console(monkeypatch, tmp_p
 
     monkeypatch.setattr(subprocess, "run", run)
     assert hooks.run_status_line_command(spec, {}, tmp_path) == "当前目录"
-    monkeypatch.setattr(osutil, "find_bash", lambda: None)
+    monkeypatch.setattr(osutil, "find_shell", lambda: None)
     assert hooks.run_status_line_command(spec, {}, tmp_path) is None

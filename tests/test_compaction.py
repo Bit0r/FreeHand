@@ -85,7 +85,7 @@ def test_anthropic_continues_after_compaction_without_stale_thinking(tmp_path):
     server = FakeAnthropic([respond] * 9)
     try:
         a, _ = agent(tmp_path, server.url, providers.ANTHROPIC, max_turns=3)
-        tool = tool_use("bash", 1, command="true")
+        tool = tool_use("shell", 1, command="true")
         a.items.extend([
             {"role": "assistant", "content": [thinking("recent", "old-signature"),
                                               {"type": "redacted_thinking", "data": "old-redaction"},
@@ -144,11 +144,11 @@ def test_recover_compacted_tail_once_across_three_messages(tmp_path, rejected):
 
 
 def test_compaction_changes_only_old_responses_reasoning_not_tool_history(tmp_path):
-    server = FakeResponses([[say("earlier")], [say("checkpoint")], [call("bash", 2, command="true")], [say("ok")]])
+    server = FakeResponses([[say("earlier")], [say("checkpoint")], [call("shell", 2, command="true")], [say("ok")]])
     try:
         a, _ = agent(tmp_path, server.url)
         old = {"type": "reasoning", "summary": [], "encrypted_content": "old prefix"}
-        tool = call("bash", 1, command="echo progress")
+        tool = call("shell", 1, command="echo progress")
         tail = [say("progress"), tool, a.provider.tool_result(tool["call_id"], "result" * 200)]
         a.items.extend([old, *tail])
         a.save_transcript()
@@ -262,7 +262,7 @@ def test_accepted_continuation_allows_compaction_again_after_progress(tmp_path):
             output = say("checkpoint")
         elif seen.count(False) == 1:
             a.queue_message("next request" + "x" * 1200)
-            output = call("bash", 1, command="true")
+            output = call("shell", 1, command="true")
         else:
             output = say("finished")
         return {"status": "completed", "output": [output], "usage": {"input_tokens": 3000}}
@@ -316,11 +316,11 @@ def test_invalid_settings(value):
 def test_split_keeps_tool_pairs_and_native_reasoning(provider):
     items = [user("earlier task"), say("earlier answer"), user("current task"),
              {"type": "reasoning", "summary": [{"type": "summary_text", "text": "private thought"}],
-              "encrypted_content": "do not summarize"}, call("bash", 1, command="cat file"),
-             {"type": "function_call_output", "call_id": "call_bash_1", "output": "a" * 12000},
+              "encrypted_content": "do not summarize"}, call("shell", 1, command="cat file"),
+             {"type": "function_call_output", "call_id": "call_shell_1", "output": "a" * 12000},
              {"type": "reasoning", "summary": [], "encrypted_content": "recent thought"},
-             call("bash", 2, command="echo next"),
-             {"type": "function_call_output", "call_id": "call_bash_2", "output": "b" * 1200}]
+             call("shell", 2, command="echo next"),
+             {"type": "function_call_output", "call_id": "call_shell_2", "output": "b" * 1200}]
     native = providers.convert(items, providers.RESPONSES, provider)
     result = c.prepare(native, 200)
     assert result and result["prefix"]
@@ -342,10 +342,10 @@ def test_split_and_rolling_summary(tmp_path, capped):
     try:
         a, _ = agent(tmp_path, srv.url, max_cost_usd=0.00001 if capped else None)
         a.items = [user(c.PREFIX + "previous checkpoint" + c.SUFFIX), user("old request"),
-                   say("old answer"), user("current request"), call("bash", 1, command="cat log"),
-                   {"type": "function_call_output", "call_id": "call_bash_1", "output": "a" * 14000},
-                   call("bash", 2, command="tail log"),
-                   {"type": "function_call_output", "call_id": "call_bash_2", "output": "b" * 1200}]
+                   say("old answer"), user("current request"), call("shell", 1, command="cat log"),
+                   {"type": "function_call_output", "call_id": "call_shell_1", "output": "a" * 14000},
+                   call("shell", 2, command="tail log"),
+                   {"type": "function_call_output", "call_id": "call_shell_2", "output": "b" * 1200}]
         a.save_transcript()
         if capped:
             original = copy.deepcopy(a.items)
@@ -374,7 +374,7 @@ def test_failed_summary_keeps_original_context_and_settings(tmp_path, bad):
             raise mod.Cancelled()
         if bad == "error":
             raise mod.ModelError(400, "summary request failed")
-        output = [call("bash", 9, command="false")] if bad == "tool" else [say(
+        output = [call("shell", 9, command="false")] if bad == "tool" else [say(
             "" if bad == "empty" else "z" * 30000 if bad == "large" else "checkpoint")]
         return {"status": "incomplete" if bad == "incomplete" else "completed", "output": output,
                 "refusal": {"type": "refusal"} if bad == "refusal" else None,
@@ -459,7 +459,7 @@ def test_no_summary_for_rate_limit_or_unsplittable_history(tmp_path):
     a, mod = agent(tmp_path, compaction={"threshold_tokens": 500000})
     assert not c.overflow(mod.ModelError(429, "rate limit: input token count exceeds the maximum"))
     assert c.prepare([user("x" * 10000)], 200) is None
-    unfinished = [user("old"), call("bash", 1, command="long task")]
+    unfinished = [user("old"), call("shell", 1, command="long task")]
     assert c.prepare(unfinished, 0) is None
     a.cfg["compaction"]["enabled"] = False
     a.items = [user("x" * 10000)]
@@ -526,9 +526,9 @@ def test_summary_request_isolated_from_live_context_but_cancel_reaches_transport
 @pytest.mark.parametrize("provider", [providers.RESPONSES, providers.CHAT, providers.ANTHROPIC])
 def test_parallel_tool_calls_cannot_be_cut_between_results(provider):
     native = providers.convert([user("old user " + "x" * 12000), say("old answer"), user("new task"),
-                                call("bash", 1, command="first"), call("bash", 2, command="second"),
-                                {"type": "function_call_output", "call_id": "call_bash_1", "output": "a" * 4000},
-                                {"type": "function_call_output", "call_id": "call_bash_2", "output": "b" * 1200}],
+                                call("shell", 1, command="first"), call("shell", 2, command="second"),
+                                {"type": "function_call_output", "call_id": "call_shell_1", "output": "a" * 4000},
+                                {"type": "function_call_output", "call_id": "call_shell_2", "output": "b" * 1200}],
                                providers.RESPONSES, provider)
     result = c.prepare(native, 200)
     assert result is not None
@@ -627,7 +627,7 @@ def test_fallback_summarizes_once_on_overflow_then_retries(tmp_path):
 
 @pytest.mark.parametrize("summary", [False, True])
 def test_unknown_cost_blocks_the_next_request_and_survives_restart(tmp_path, summary):
-    first = say("summary") if summary else call("bash", 1, command="true")
+    first = say("summary") if summary else call("shell", 1, command="true")
     server = FakeResponses([[first], [say("unexpected")], [say("unexpected")]])
     try:
         a, runtime = agent(tmp_path, server.url, max_cost_usd=1, pricing_per_token=None,
@@ -645,7 +645,7 @@ def test_unknown_cost_blocks_the_next_request_and_survives_restart(tmp_path, sum
 
 
 def test_unknown_cost_without_cap_allows_continuation(tmp_path):
-    server = FakeResponses([[call("bash", 1, command="true")], [say("done")]])
+    server = FakeResponses([[call("shell", 1, command="true")], [say("done")]])
     try:
         a, _ = agent(tmp_path, server.url, pricing_per_token=None, compaction={"enabled": False})
         assert a.run_turn() == ("done", "done")

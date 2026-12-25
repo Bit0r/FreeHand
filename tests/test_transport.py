@@ -22,7 +22,7 @@ def finish_response(k=0):
 
 
 def test_requests_stream_and_share_one_prompt_cache_key(tmp_path):
-    srv = FakeResponses([[call("bash", 1, command="true")], [say("ok")]])
+    srv = FakeResponses([[call("shell", 1, command="true")], [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url)
         assert load_runtime(h).Agent(h).run() == 0
@@ -45,7 +45,7 @@ def test_replayed_done_executes_the_tool_once(tmp_path, monkeypatch, websocket):
 
     monkeypatch.setattr(fake_ws if websocket else fakes, "stream_events", replay)
     server = fake_ws.FakeResponsesWS if websocket else FakeResponses
-    srv = server([[call("bash", 1, command="echo ran >> runs")], [say("ok")]])
+    srv = server([[call("shell", 1, command="echo ran >> runs")], [say("ok")]])
     try:
         h = make_session(tmp_path, srv.url, mid_turn_steering=websocket)
         agent = load_runtime(h).Agent(h)

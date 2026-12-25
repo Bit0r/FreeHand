@@ -138,7 +138,7 @@ def make_session(tmp_path: Path, url: str, **config) -> Path:
     shutil.copytree(RUNTIME, h / "src", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copyfile(PROMPT, h / "prompt.md")
     (h / "task.md").write_text("Create hello.txt containing hello.\n")
-    cfg = {"api_base": url, "model": "fake", "workdir": str(work), "bash_timeout_s": 20,
+    cfg = {"api_base": url, "model": "fake", "workdir": str(work), "shell_timeout_s": 20,
            "api_key_env": None, "pricing_per_token": TEST_PRICING}
     cfg.update(config)
     (h / "config.json").write_text(json.dumps(cfg))

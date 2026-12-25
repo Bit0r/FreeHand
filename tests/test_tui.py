@@ -73,7 +73,7 @@ def test_replies_have_no_padding_around_them():
 
 
 def test_html_export_has_messages_commands_output_and_images(tmp_path):
-    srv = FakeResponses([[say("Let me check."), call("bash", 1, command="echo from-the-command")], [say("All **good**.")]])
+    srv = FakeResponses([[say("Let me check."), call("shell", 1, command="echo from-the-command")], [say("All **good**.")]])
     try:
         session.save_setting("api_base", srv.url)
         d = session.create(tmp_path, interactive=True)

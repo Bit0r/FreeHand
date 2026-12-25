@@ -101,7 +101,7 @@ def test_a_session_started_in_the_web_interface_is_told_how_to_show_images(tmp_p
 
 
 def test_a_session_is_created_run_and_read_back_through_the_api(tmp_path, client):
-    srv = FakeResponses([[call("bash", 1, command="echo hi > made.txt && cat made.txt")], [say("Made **made.txt**.")],
+    srv = FakeResponses([[call("shell", 1, command="echo hi > made.txt && cat made.txt")], [say("Made **made.txt**.")],
                          [say("Second answer.")]])
     try:
         session.save_setting("api_base", srv.url)
@@ -458,8 +458,8 @@ def test_a_model_that_another_api_serves_is_picked_through_the_gateway(tmp_path,
 
 def test_what_a_turn_changed_is_shown_undone_and_rewound(project):
     cwd = project.hub.cwd
-    srv = FakeResponses([[call("bash", 1, command="echo one > a.txt; echo started; sleep 1.2; echo finished")],
-                         [say("First.")], [call("bash", 2, command="echo two > b.txt")], [say("Second.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo one > a.txt; echo started; sleep 1.2; echo finished")],
+                         [say("First.")], [call("shell", 2, command="echo two > b.txt")], [say("Second.")]])
     try:
         session.save_setting("api_base", srv.url)
         session.set_trust(project.hub.cwd, True)
@@ -733,7 +733,7 @@ def test_every_file_of_the_page_is_served_and_the_page_names_them(client):
 
 
 def test_a_turn_is_stopped_and_a_message_sent_meanwhile_is_given_back(project):
-    srv = FakeResponses([[call("bash", 1, command="echo begun; sleep 30")], [say("never said")]])
+    srv = FakeResponses([[call("shell", 1, command="echo begun; sleep 30")], [say("never said")]])
     try:
         session.save_setting("api_base", srv.url)
         session.set_trust(project.hub.cwd, True)
@@ -942,7 +942,7 @@ def test_a_session_is_listed_from_its_first_message_and_projects_keep_the_order_
     other = tmp_path / "other"
     other.mkdir()
     here, there = str(tmp_path.resolve()), str(other.resolve())
-    srv = FakeResponses([[call("bash", 1, command="sleep 1.5")], [say("one")], [say("two")], [say("three")]])
+    srv = FakeResponses([[call("shell", 1, command="sleep 1.5")], [say("one")], [say("two")], [say("three")]])
     try:
         session.save_setting("api_base", srv.url)
         for folder in (tmp_path, other):
@@ -1271,7 +1271,7 @@ def test_a_stopped_turn_read_back_ends_when_it_was_stopped(tmp_path):
     from freehand import control
     (tmp_path / "log").mkdir()
     lines = [{"ts": 100.0, "kind": "user", "text": "sleep", "images": 0},
-             {"ts": 101.0, "kind": "tool_call", "tool": "bash", "args": json.dumps({"command": "sleep 40"})},
+             {"ts": 101.0, "kind": "tool_call", "tool": "shell", "args": json.dumps({"command": "sleep 40"})},
              {"ts": 140.0, "kind": "interrupt"}]
     (tmp_path / "log" / "journal.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
     events = control.history(tmp_path)
@@ -1283,7 +1283,7 @@ def test_a_model_and_effort_chosen_while_the_model_works_are_set_when_the_turn_e
     # The page used to send it, get "This waits until the model is done" and show nothing: the choice was lost.
     from fake_providers import FakeAnthropic, text
     monkeypatch.setenv("GW_KEY", "k")
-    gpt = FakeResponses([[call("bash", 1, command="sleep 2; echo step1")], [say("GPT done.")]])
+    gpt = FakeResponses([[call("shell", 1, command="sleep 2; echo step1")], [say("GPT done.")]])
     claude = FakeAnthropic([[text("Claude here.")]])
     try:
         session.save_setting("gateway", {"api_base": gpt.url + "/v1", "api_key_env": "GW_KEY",
@@ -1502,7 +1502,7 @@ def test_rewind_explains_other_busy_conversation_but_allows_conversation_only(cl
 @pytest.mark.parametrize("text", ["use this screenshot", ""])
 def test_images_sent_while_working_reach_the_next_call_and_history(project, monkeypatch, tool_step, text):
     png = b"\x89PNG\r\n\x1a\n" + b"queued image"
-    first = call("bash", 1, command="echo hi") if tool_step else say("First answer.")
+    first = call("shell", 1, command="echo hi") if tool_step else say("First answer.")
     srv = FakeResponses([[first], [say("Saw the screenshot.")]])
     entered, release = threading.Event(), threading.Event()
     try:
@@ -1548,7 +1548,7 @@ def test_images_sent_while_working_reach_the_next_call_and_history(project, monk
 
 @pytest.mark.parametrize("mode", ["steer", "queue"])
 def test_queued_images_can_be_withdrawn_or_returned_on_stop(project, mode):
-    srv = FakeResponses([[call("bash", 1, command="echo begun; sleep 30")]])
+    srv = FakeResponses([[call("shell", 1, command="echo begun; sleep 30")]])
     try:
         session.save_setting("api_base", srv.url)
         session.set_trust(project.hub.cwd, True)
@@ -1576,7 +1576,7 @@ def test_queued_images_can_be_withdrawn_or_returned_on_stop(project, mode):
 
 @pytest.mark.parametrize("mode", ["steer", "queue"])
 def test_queue_waits_for_the_turn_but_steer_reaches_its_next_step(project, monkeypatch, mode):
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("First done.")], [say("Follow-up done.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("First done.")], [say("Follow-up done.")]])
     entered, release = threading.Event(), threading.Event()
     try:
         session.save_setting("api_base", srv.url)

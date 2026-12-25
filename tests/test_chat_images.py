@@ -121,7 +121,7 @@ def test_unusable_images_become_text_without_changing_original_items(block):
 def test_only_content_images_are_changed():
     items = [
         {"role": "assistant", "content": "", "reasoning_content": "keep reasoning", "tool_calls": [
-            {"id": "call1", "type": "function", "function": {"name": "bash", "arguments": json.dumps(NATIVE)}}]},
+            {"id": "call1", "type": "function", "function": {"name": "shell", "arguments": json.dumps(NATIVE)}}]},
         {"role": "tool", "tool_call_id": "call1", "content": json.dumps({"type": "image_url"})},
         {"role": "user", "content": [{"type": "text", "text": "keep text"},
                                      {"type": "input_audio", "input_audio": {"data": "AAAA", "format": "wav"}}]},
@@ -151,7 +151,7 @@ def test_strict_gateway_accepts_images_and_continue_after_restart(tmp_path, bloc
                 return "error", 422, {"error": {"message": MISSING_URL}}
         return {"content": "accepted"}
 
-    edit = {"tool_calls": [("bash", {"command": edit_command(additions)})]}
+    edit = {"tool_calls": [("shell", {"command": edit_command(additions)})]}
     srv = FakeChat(([edit] if edited else []) + [strict] * 5)
     try:
         h = make_session(tmp_path, srv.url, provider="openai-chat", model="deepseek-v4-pro", auth="none", max_turns=5)
@@ -207,7 +207,7 @@ def test_rejected_image_data_is_removed_even_when_transcript_uses_another_shape(
 @pytest.mark.parametrize("resumed", [False, True])
 def test_422_content_schema_rejection_reverts_only_a_pending_edit(tmp_path, rejection, resumed):
     additions = messages({"type": "unsupported_attachment"})
-    edit = {"tool_calls": [("bash", {"command": edit_command(additions)})]}
+    edit = {"tool_calls": [("shell", {"command": edit_command(additions)})]}
     error = ("error", 422, {"error": {"message": rejection}})
     srv = FakeChat([edit, error, {"content": "recovered"}])
     try:
@@ -233,7 +233,7 @@ def test_422_content_schema_rejection_reverts_only_a_pending_edit(tmp_path, reje
 
 def test_422_missing_tool_call_id_restores_last_accepted_transcript(tmp_path):
     additions = [{"role": "tool", "content": "result without an id"}]
-    edit = {"tool_calls": [("bash", {"command": edit_command(additions)})]}
+    edit = {"tool_calls": [("shell", {"command": edit_command(additions)})]}
     rejection = ("Failed to deserialize the JSON body into the target type: messages[121]: "
                  "missing field `tool_call_id` at line 1 column 153954")
     error = ("error", 422, {"error": {"message": rejection}})
@@ -260,7 +260,7 @@ def test_422_missing_tool_call_id_restores_last_accepted_transcript(tmp_path):
 ])
 def test_422_recovery_is_bounded_and_unrelated_errors_do_not_revert(tmp_path, message, reverted):
     additions = messages(NATIVE)
-    edit = {"tool_calls": [("bash", {"command": edit_command(additions)})]}
+    edit = {"tool_calls": [("shell", {"command": edit_command(additions)})]}
     error = ("error", 422, {"error": {"message": message}})
     srv = FakeChat([edit, error, error, error])
     try:

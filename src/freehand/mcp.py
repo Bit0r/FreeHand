@@ -1,6 +1,6 @@
 """MCP servers, reached from the command line: `freehand mcp tools <server>`, `freehand mcp call <server> <tool>`.
 
-Freehand gives the model one tool, bash, and that does not change here. A session whose person has set up MCP
+Freehand gives the model one tool, shell, and that does not change here. A session whose person has set up MCP
 servers is told their names and these two commands in its first message; the model lists a server's tools when it
 wants them and calls one like any other command. No tool schema is in the context until the model asks for it.
 
@@ -582,8 +582,8 @@ def result_text(result: dict[str, Any], save_dir: Path | None = None) -> str:
 
 
 def note(names: list[str], command: str) -> str:
-    """What a session's first message says about the servers: their names, and how bash reaches them."""
-    return ("<mcp_servers>\nMCP servers the person has set up, reached from bash: "
+    """What a session's first message says about the servers: their names, and how shell reaches them."""
+    return ("<mcp_servers>\nMCP servers the person has set up, reached from shell: "
             f"`{command} tools <server>` lists a server's tools, `{command} tools <server> <tool>` shows one with its "
             f"input schema, and `{command} call <server> <tool> '<JSON arguments>'` calls it.\n"
             + "\n".join(f"- {n}" for n in names) + "\n</mcp_servers>")

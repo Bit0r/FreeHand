@@ -108,8 +108,8 @@ def test_only_visible_tool_outputs_are_read(client, tmp_path, monkeypatch):
     (d / 'log').mkdir(exist_ok=True)
     output = tmp_path / 'old.txt'
     output.write_text('$ demo\nold output')
-    append(d, dict(kind='user', text='First'), dict(kind='tool_call', tool='bash', args='{}'),
-           dict(kind='tool_result', tool='bash', output=str(output)))
+    append(d, dict(kind='user', text='First'), dict(kind='tool_call', tool='shell', args='{}'),
+           dict(kind='tool_result', tool='shell', output=str(output)))
     for i in range(60):
         append(d, dict(kind='user', text=f'Next {i}'))
     read = Path.read_text
@@ -131,8 +131,8 @@ def test_oversized_turn_stays_whole_and_incomplete_result_is_retried(tmp_path):
     journal = tmp_path / 'log' / 'journal.jsonl'
     append(tmp_path, dict(kind='user', text='Earlier'), dict(kind='assistant', text='First answer'),
            dict(kind='user', text='Long task'), dict(kind='assistant', text='x' * index.BYTES),
-           dict(kind='tool_call', tool='bash', args='{}'))
-    result = json.dumps(dict(kind='tool_result', tool='bash', exit_code=0))
+           dict(kind='tool_call', tool='shell', args='{}'))
+    result = json.dumps(dict(kind='tool_result', tool='shell', exit_code=0))
     with journal.open('a') as f:
         f.write(result[:12])
     page = index.page(tmp_path)

@@ -39,7 +39,7 @@ def test_async_question_does_not_block_and_late_answer_is_a_new_message(tmp_path
         ctl = start(tmp_path, srv)
         ctl.worker.join(5)
         assert not ctl.busy
-        assert [t["name"] for t in srv.requests[0]["tools"]] == ["bash", "request_user_input"]
+        assert [t["name"] for t in srv.requests[0]["tools"]] == ["shell", "request_user_input"]
         request, = ctl.state()["questions"]
         assert result(srv) == {"status": "pending", "request_id": request["id"]}
         ctl.answer(request["id"], ["CSV", "report.csv"])
@@ -123,13 +123,13 @@ def test_invalid_request_and_explicit_skip(tmp_path, isolated_home):
 
 
 def test_answer_during_work_reaches_the_next_step_once(tmp_path, isolated_home):
-    srv = FakeResponses([[ask()], [call("bash", 2, command="echo ready")], [say("Saved.")]])
+    srv = FakeResponses([[ask()], [call("shell", 2, command="echo ready")], [say("Saved.")]])
     try:
         session.save_setting("api_base", srv.url)
         ctl = control.Controller(session.create(tmp_path, interactive=True), tmp_path, user_input=True)
 
         def answer_during_command(event):
-            if event["type"] == "tool_start" and event["name"] == "bash":
+            if event["type"] == "tool_start" and event["name"] == "shell":
                 request, = ctl.state()["questions"]
                 ctl.answer(request["id"], ["CSV", "report.csv"])
 
@@ -151,7 +151,7 @@ def test_headless_followup_does_not_advertise_or_run_the_tool(tmp_path, isolated
         assert "request_user_input" in srv.requests[0]["instructions"]
         ctl.agent.submit("Continue unattended", interactive=False)
         body = srv.requests[1]
-        assert [t["name"] for t in body["tools"]] == ["bash"]
+        assert [t["name"] for t in body["tools"]] == ["shell"]
         assert "request_user_input" not in body["instructions"]
         assert "unknown tool request_user_input" in str(srv.requests[2]["input"])
         assert not ctl.state()["questions"]

@@ -55,13 +55,13 @@ def fake(provider, steps):
         final = i == len(steps) - 1
         args = {"command": "printf tool-output"}
         if provider == providers.RESPONSES:
-            script.append(([say(update)] if update else []) + ([] if final else [call("bash", i, **args)]))
+            script.append(([say(update)] if update else []) + ([] if final else [call("shell", i, **args)]))
         elif provider == providers.ANTHROPIC:
-            script.append(([text(update)] if update else []) + ([] if final else [tool_use("bash", i, **args)]))
+            script.append(([text(update)] if update else []) + ([] if final else [tool_use("shell", i, **args)]))
         else:
             entry = {"content": update}
             if not final:
-                entry["tool_calls"] = [("bash", args)]
+                entry["tool_calls"] = [("shell", args)]
             script.append(entry)
     return {providers.RESPONSES: FakeResponses, providers.ANTHROPIC: FakeAnthropic,
             providers.CHAT: FakeChat}[provider](script)
@@ -136,7 +136,7 @@ def test_elapsed_time_counts_tool_work_but_never_interrupts_it(tmp_path, monkeyp
             completed.append(True)
             return "the long operation finished"
 
-        a.tool_bash = tool
+        a.tool_shell = tool
         assert a.submit("long job") == ("replied", "Done.")
         assert completed == [True] and len(srv.requests) == 2
         assert progress.REMINDER in json.dumps(srv.requests[1])

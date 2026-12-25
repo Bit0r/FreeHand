@@ -129,9 +129,9 @@ def test_code_toolbar_preserves_wrap_focus_scroll_selection_and_original_copy(pa
 def test_work_summary_distinguishes_failed_from_stopped(page):
     timeline.draw(page, [
         {"type": "user", "n": 0, "at": 100, "text": "Run checks"},
-        {"type": "tool", "name": "bash", "args": {"command": "false"}, "ok": False,
+        {"type": "tool", "name": "shell", "args": {"command": "false"}, "ok": False,
          "status": "exit 1", "output": "failed", "at": 101},
-        {"type": "tool", "name": "bash", "args": {"command": "sleep 5"}, "ok": False,
+        {"type": "tool", "name": "shell", "args": {"command": "sleep 5"}, "ok": False,
          "status": "stopped", "output": "", "at": 102},
         {"type": "assistant", "text": "Stopped", "at": 103},
         {"type": "turn_end", "status": "done", "at": 104},
@@ -367,7 +367,7 @@ def test_interface_visual_fixtures(page):
     page.set_viewport(1440, 1000)
     timeline.draw(page, [
         {"type": "user", "n": 0, "at": 1732500000, "text": "整理这些改动，并给我看看相关文件。"},
-        {"type": "tool", "name": "bash", "args": {"command": "python -m pytest -q"}, "ok": False,
+        {"type": "tool", "name": "shell", "args": {"command": "python -m pytest -q"}, "ok": False,
          "status": "exit 1", "output": "1 failed, 12 passed", "at": 1732500001},
         {"type": "assistant", "at": 1732500005, "text": "## 界面改进\n\n已更新 [说明文档](README.md)、"
          "[hello.txt](hello.txt) 和 [配置](config.json)。\n\n```python\ndef preview(path):\n    return read_only(path)\n```"

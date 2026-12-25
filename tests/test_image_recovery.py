@@ -61,9 +61,9 @@ def test_streamed_image_rejection_allows_the_agent_to_fix_the_input(tmp_path, ev
             if parts:
                 output = [say("recovered")]
             elif len(requests) == 1:
-                output = [call("bash", 1, command=append_image(bad_url))]
+                output = [call("shell", 1, command=append_image(bad_url))]
             else:
-                output = [call("bash", 2, command=append_image(good_url))]
+                output = [call("shell", 2, command=append_image(good_url))]
             send_sse(self, stream_events({"id": "r", "status": "completed", "output": output,
                                          "usage": {"input_tokens": 10, "output_tokens": 1}}))
 
@@ -101,7 +101,7 @@ def test_streamed_image_rejection_allows_the_agent_to_fix_the_input(tmp_path, ev
     assert not waits and not [data for kind, data in events if kind == "retry"]
     assert any(p["image_url"] == good_url for p in images(transcript(h)))
     assert meta(h)["status"] == "done" and meta(h)["finish_summary"] == "recovered"
-    assert meta(h)["bash_calls"] == (2 if edited else 1)
+    assert meta(h)["shell_calls"] == (2 if edited else 1)
     journal = [json.loads(line) for line in (h / "log" / "journal.jsonl").read_text().splitlines()]
     assert len([item for item in journal if item["kind"] == "image_strip"]) == 1
 

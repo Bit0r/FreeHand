@@ -20,8 +20,8 @@ def show(page, event):
 
 def test_retry_removes_all_failed_blocks_and_preserves_completed_tools(page):
     begin(page)
-    show(page, {"type": "tool_start", "name": "bash", "args": {"command": "echo checked"}})
-    show(page, {"type": "tool_end", "name": "bash", "ok": True, "output": "checked", "status": "exit 0"})
+    show(page, {"type": "tool_start", "name": "shell", "args": {"command": "echo checked"}})
+    show(page, {"type": "tool_end", "name": "shell", "ok": True, "output": "checked", "status": "exit 0"})
     show(page, {"type": "model_call", "turn": 2})
     for event in [
         {"type": "reasoning", "delta": "Failed thought"}, {"type": "block_end"},

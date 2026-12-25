@@ -12,7 +12,7 @@ STEP = "document.querySelector('[data-kind=tool]')"
 
 def start(page, description="检查回归测试", command="uv run pytest -q\nprintf 'done\\n'"):
     page.eval("setState({busy:true,model:'fake',project:null}); show({type:'user',text:'Run checks',n:0}); "
-              "show({type:'model_call'}); show({type:'tool_start',name:'bash',args:"
+              "show({type:'model_call'}); show({type:'tool_start',name:'shell',args:"
               + json.dumps({"command": command, "description": description}) + "})")
     ui.click(page, ".turn.live > summary")
     page.wait_for("document.querySelector('.turn.live').open")
@@ -26,7 +26,7 @@ def test_description_is_the_step_title_and_click_or_keyboard_reveals_exact_sourc
     assert not page.eval(f"{STEP}.querySelector('.raw-command').checkVisibility()")
     assert "pytest" not in page.eval(f"{STEP}.querySelector('summary').textContent")
     assert page.eval(f"{STEP}.querySelector('.raw-command').textContent") == command
-    assert page.eval(f"{STEP}.querySelector('.raw-command').getAttribute('aria-label')") == "Bash command"
+    assert page.eval(f"{STEP}.querySelector('.raw-command').getAttribute('aria-label')") == "Shell command"
     ui.review_screenshots(page, "readable-work-titles")
     ui.click(page, "[data-kind=tool] > summary")
     page.wait_for(f"{STEP}.open")
@@ -44,9 +44,9 @@ def test_description_is_the_step_title_and_click_or_keyboard_reveals_exact_sourc
 
 def test_completed_history_uses_description_and_legacy_steps_keep_command_titles(page):
     events = [{"type": "user", "text": "Check the change", "n": 0},
-              {"type": "tool", "name": "bash", "args": {"command": "pytest -q", "description": "Run tests"},
+              {"type": "tool", "name": "shell", "args": {"command": "pytest -q", "description": "Run tests"},
                "ok": True, "done": True, "output": "All tests passed", "status": "0.1s"},
-              {"type": "tool", "name": "bash", "args": {"command": "git diff"},
+              {"type": "tool", "name": "shell", "args": {"command": "git diff"},
                "ok": True, "done": True, "output": "diff", "status": "0.1s"},
               {"type": "turn_end", "status": "done", "summary": ""}]
     page.eval(f"drawHistory({json.dumps(events)})")
@@ -87,10 +87,10 @@ def test_description_and_raw_source_are_plain_text_and_full_source_is_not_trunca
 def test_multiple_command_groups_have_no_count_headers_live_or_in_history(page):
     page.eval("setState({busy:true,model:'fake',project:null}); show({type:'user',text:'Check changes',n:0}); "
               "show({type:'model_call'}); "
-              "show({type:'tool_start',name:'bash',args:{command:'pytest',description:'Run tests'}}); "
+              "show({type:'tool_start',name:'shell',args:{command:'pytest',description:'Run tests'}}); "
               "show({type:'tool_end',ok:true,status:'0.1s',output:'passed'}); "
               "show({type:'text',delta:'Tests pass. Checking the diff next.'}); show({type:'block_end'}); "
-              "show({type:'tool_start',name:'bash',args:{command:'git diff',description:'Review changes'}}); "
+              "show({type:'tool_start',name:'shell',args:{command:'git diff',description:'Review changes'}}); "
               "show({type:'tool_end',ok:true,status:'0.1s',output:'the diff'})")
     ui.click(page, ".turn.live > summary")
     for finished in (False, True):

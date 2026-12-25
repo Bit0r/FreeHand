@@ -391,8 +391,8 @@ def test_print_mode_fork_copies_only_whole_journal_lines(tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("previous_calls", [1, 2, 3])
 def test_print_mode_resume_gets_a_full_max_turns_budget(tmp_path, monkeypatch, capsys, previous_calls):
-    script = [[call("bash", k, command="true")] for k in range(1, previous_calls)]
-    script += [[say("first done")], [call("bash", previous_calls, command="true")], [say("second done")]]
+    script = [[call("shell", k, command="true")] for k in range(1, previous_calls)]
+    script += [[say("first done")], [call("shell", previous_calls, command="true")], [say("second done")]]
     srv = FakeResponses(script)
     try:
         session.save_setting("api_base", srv.url)
@@ -439,7 +439,7 @@ def test_print_mode_reads_the_task_from_standard_input(tmp_path, monkeypatch, ca
 
 
 def test_the_json_stream_opens_with_the_session_and_closes_with_the_result(tmp_path, monkeypatch, capsys):
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("said hi")], [say("Again.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("said hi")], [say("Again.")]])
     try:
         session.save_setting("api_base", srv.url)
         monkeypatch.chdir(tmp_path)

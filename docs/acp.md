@@ -100,7 +100,7 @@ silently turned into a steering message. One ACP process owns each session's cli
 the connection cancels active turns and releases its MCP resources; saved history remains on disk.
 
 There is no session-list/fork API, remote transport, v2 preview, client filesystem/terminal delegation, or ACP
-permission-request mechanism. Commands run locally via Freehand's existing bash tool. A client must retain the
+permission-request mechanism. Commands run locally via Freehand's existing shell tool. A client must retain the
 returned ID to load a session; `freehand sessions --all` also lists the locally saved IDs.
 
 ## Session MCP
@@ -113,7 +113,7 @@ URLs are allowed, so a host can expose local tools without publishing a server o
 - Client servers belong only to that session, alongside configured global servers. Duplicate names and collisions
   with global server names are rejected. Names use letters, digits, underscore, dot or hyphen, begin with a letter or
   digit and are at most 128 characters.
-- The model sees the server names and uses the existing `freehand mcp tools/call` commands through bash. No MCP schemas
+- The model sees the server names and uses the existing `freehand mcp tools/call` commands through shell. No MCP schemas
   become model tools. On load, the next prompt refreshes the model-visible list without altering the system prompt.
 - Client-provided environment values and HTTP headers are literal, not expanded from `${VARIABLE}` on the agent host.
 - Live MCP connections and stdio processes are reused within the session, never shared across sessions. Calls to the

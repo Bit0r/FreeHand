@@ -113,7 +113,7 @@ class Conversation:
         args = event.get("args") or {}
         name = event.get("name", "tool")
         self.update(sessionUpdate="tool_call", toolCallId=self.tool, title=str(args.get("description") or name),
-                    kind="execute" if name == "bash" else "other", status="in_progress", rawInput=args)
+                    kind="execute" if name == "shell" else "other", status="in_progress", rawInput=args)
 
     def tool_update(self, text: str, status: str) -> None:
         if self.tool:

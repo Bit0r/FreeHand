@@ -124,7 +124,7 @@ def test_undo_command_in_the_repl_restores_files_and_tells_the_model(tmp_path):
     work = tmp_path / "project"
     work.mkdir()
     (work / "keep.txt").write_text("original")
-    srv = FakeResponses([[call("bash", 1, command="echo changed > keep.txt && echo new > added.txt")], [say("Done.")],
+    srv = FakeResponses([[call("shell", 1, command="echo changed > keep.txt && echo new > added.txt")], [say("Done.")],
                          [say("Understood.")]])
     try:
         session.save_setting("api_base", srv.url)
@@ -150,7 +150,7 @@ def test_undo_in_the_repl_asks_before_overwriting_an_edit_and_the_next_undo_puts
     work = tmp_path / "project"
     work.mkdir()
     (work / "keep.txt").write_text("original\n")
-    srv = FakeResponses([[call("bash", 1, command="echo changed > keep.txt")], [say("Done.")], [say("Understood.")]])
+    srv = FakeResponses([[call("shell", 1, command="echo changed > keep.txt")], [say("Done.")], [say("Understood.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(work, interactive=True), work)
@@ -244,7 +244,7 @@ def test_the_first_model_call_does_not_wait_for_the_snapshot_but_commands_do(tmp
         taken["at"] = time.time()
         return commit
     monkeypatch.setattr(snapshots.Snapshots, "checkpoint", slow)
-    srv = FakeResponses([[call("bash", 1, command="echo new > made.txt")], [say("made")]])
+    srv = FakeResponses([[call("shell", 1, command="echo new > made.txt")], [say("made")]])
     asked = []
     work = tmp_path / "project"
     work.mkdir()
@@ -588,8 +588,8 @@ def test_slow_checkpoint_does_not_hold_bash_or_publish_after_timeout(tmp_path, m
     work = tmp_path / "project"
     work.mkdir()
     blocked, release, returned = threading.Event(), threading.Event(), threading.Event()
-    srv = FakeResponses([[call("bash", 1, command="echo first > first.txt")], [say("done")],
-                         [call("bash", 2, command="echo second > second.txt")], [say("done")]])
+    srv = FakeResponses([[call("shell", 1, command="echo first > first.txt")], [say("done")],
+                         [call("shell", 2, command="echo second > second.txt")], [say("done")]])
     drv = None
     try:
         session.save_setting("api_base", srv.url)

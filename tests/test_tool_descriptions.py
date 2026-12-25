@@ -1,9 +1,11 @@
-"""Only interactive turns ask for bash descriptions, independently of optional progress updates."""
+"""Only interactive turns ask for shell descriptions, independently of optional progress updates."""
 from __future__ import annotations
 
 import io
+import os
 
 import pytest
+from pathlib import Path
 from rich.console import Console
 
 from fake_providers import FakeAnthropic, FakeChat, text, tool_use
@@ -32,9 +34,9 @@ def test_interactive_protocol_requires_description_and_returns_fresh_specs():
 @pytest.mark.parametrize("enabled", [False, True])
 def test_descriptions_survive_all_providers_and_progress_toggle_without_extra_requests(tmp_path, provider, enabled):
     args = {"command": "printf actual-output", "description": "检查回归测试"}
-    script = {"openai-responses": [[call("bash", 1, **args)], [say("Done")]],
-              "openai-chat": [{"tool_calls": [("bash", args)]}, {"content": "Done"}],
-              "anthropic": [[tool_use("bash", 1, **args)], [text("Done")]]}[provider]
+    script = {"openai-responses": [[call("shell", 1, **args)], [say("Done")]],
+              "openai-chat": [{"tool_calls": [("shell", args)]}, {"content": "Done"}],
+              "anthropic": [[tool_use("shell", 1, **args)], [text("Done")]]}[provider]
     srv = {"openai-responses": FakeResponses, "openai-chat": FakeChat, "anthropic": FakeAnthropic}[provider](script * 2)
     try:
         a = agent(tmp_path, srv, provider, progress_updates=enabled)
@@ -72,7 +74,7 @@ def test_headless_runs_omit_description_even_with_progress_updates(tmp_path, pro
             schema = tool.get("parameters", tool.get("input_schema"))
             assert set(schema["properties"]) == {"command", "timeout_s"}
             assert schema["required"] == ["command"]
-            assert "bash -lc" in tool["description"]
+            assert f"{Path(os.environ["SHELL"]).name} -lc" in tool["description"]
     finally:
         srv.close()
 
@@ -92,7 +94,7 @@ def test_resuming_uses_the_current_interface_not_the_original_session(tmp_path):
 
 
 def test_activity_prefers_a_bounded_plain_text_description_and_keeps_command_fallback():
-    event = {"type": "tool_start", "name": "bash", "args": {"command": "  pytest -q\nmore"}}
+    event = {"type": "tool_start", "name": "shell", "args": {"command": "  pytest -q\nmore"}}
     assert doing(event, None) == {"kind": "command", "text": "pytest -q"}
     for value in (None, {}, 5, "  "):
         event["args"]["description"] = value

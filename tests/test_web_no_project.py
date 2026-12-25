@@ -16,7 +16,7 @@ chrome_page = e2e.chrome_page
 
 
 def test_no_project_browser_turn_navigation_and_restore(tmp_path, chrome_page, isolated_home):
-    api = FakeResponses([[call("bash", 1, command="printf hello > hello.txt")], [say("Saved hello.txt.")],
+    api = FakeResponses([[call("shell", 1, command="printf hello > hello.txt")], [say("Saved hello.txt.")],
                          [say("A second session.")]])
     httpd, hub = server.make_server(tmp_path, 0)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)

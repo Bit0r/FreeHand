@@ -183,7 +183,7 @@ def test_long_chat_groups_preview_list_keyboard_and_mobile(page):
 def work_history():
     events = [{"type": "user", "n": 0, "at": 1732500000, "text": "Run commands"}]
     for i in range(24):
-        events.append({"type": "tool", "name": "bash", "args": {"command": f"echo {i}"}, "ok": True,
+        events.append({"type": "tool", "name": "shell", "args": {"command": f"echo {i}"}, "ok": True,
                        "at": 1732500001 + i, "output": "\n".join(f"output line {k}" for k in range(150))})
     events.extend([{"type": "assistant", "text": "All done", "at": 1732500030},
                    {"type": "turn_end", "at": 1732500031, "status": "done"}])
@@ -231,7 +231,7 @@ def test_finishing_a_reply_keeps_the_reading_position_or_follows_the_bottom(page
     draw(page, history(3))
     page.eval("show({type:'user', text:'A long reply', n:3}); show({type:'model_call'})")
     if tool:
-        page.eval("show({type:'tool_start', name:'bash', args:{command:'echo ready'}}); "
+        page.eval("show({type:'tool_start', name:'shell', args:{command:'echo ready'}}); "
                   "show({type:'tool_end', ok:true, output:'ready'}); show({type:'model_call'})")
     page.eval("show({type:'text', delta:'One long paragraph.\\n\\n'.repeat(60)}); show({type:'block_end'})")
     page.wait_for("view.text.node.querySelectorAll('p').length === 60 && fromBottom() < 2")
@@ -250,7 +250,7 @@ def test_finishing_a_reply_keeps_the_reading_position_or_follows_the_bottom(page
 
 def test_live_output_does_not_drag_reader_back_to_bottom(page):
     page.eval("drawHistory([{type:'user', n:0, text:'Working'}], true); "
-              "show({type:'tool_start', name:'bash', args:{command:'long-running command'}}); foldLive(); "
+              "show({type:'tool_start', name:'shell', args:{command:'long-running command'}}); foldLive(); "
               "for (const d of log.querySelectorAll('details')) d.open = true; "
               "show({type:'tool_output', delta:'line\\n'.repeat(160)})")
     page.wait_for("view.tool.output.clientHeight > 0 && view.tool.output.scrollTop > 0")
@@ -295,7 +295,7 @@ def test_find_spans_inline_formatting_but_not_separate_lines_or_paragraphs(page)
 def test_find_defaults_to_messages_and_can_include_work_without_retyping(page):
     draw(page, [{"type": "user", "n": 0, "text": "Check port 8000"},
                 {"type": "assistant", "text": "Checking port 8000"},
-                {"type": "tool", "name": "bash", "args": {"command": "echo 8000"}, "output": "8000", "ok": True},
+                {"type": "tool", "name": "shell", "args": {"command": "echo 8000"}, "output": "8000", "ok": True},
                 {"type": "assistant", "text": "Use this port:\n\n```sh\nPORT=8000\n```"},
                 {"type": "turn_end", "status": "done"}])
     page.eval("openFind(); $('findtext').value = '8000'; findMatches()")
@@ -372,8 +372,8 @@ def long_session(count=75):
     with (d / 'log' / 'journal.jsonl').open('w', encoding='utf-8') as journal:
         for i in range(count):
             for event in [dict(kind='user', text=f'Question {i}', ts=1700000000 + i * 10),
-                          dict(kind='tool_call', tool='bash', args=json.dumps({'command': f'echo example-{i}'})),
-                          dict(kind='tool_result', tool='bash', exit_code=0),
+                          dict(kind='tool_call', tool='shell', args=json.dumps({'command': f'echo example-{i}'})),
+                          dict(kind='tool_result', tool='shell', exit_code=0),
                           dict(kind='assistant', text=f'Answer {i}', ts=1700000005 + i * 10)]:
                 journal.write(json.dumps(event) + '\n')
     return d.name
@@ -426,7 +426,7 @@ def test_up_recalls_unloaded_session_inputs_before_other_sessions_without_render
     events = [dict(kind='user', text=first), dict(kind='user', text='Follow-up', queued=True),
               dict(kind='user', text='Latest request')]
     for i in range(210):
-        events.extend([dict(kind='tool_call', tool='bash', args='{}'), dict(kind='tool_result', tool='bash')])
+        events.extend([dict(kind='tool_call', tool='shell', args='{}'), dict(kind='tool_result', tool='shell')])
     (d / 'log' / 'journal.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in events))
     page.eval(f'openSession("{d.name}")')
     page.eval("rememberSent('Another conversation'); setInput('Draft', 0)")

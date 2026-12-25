@@ -144,7 +144,7 @@ def test_mcp_quotes_advanced_settings_and_skill_management(client):
       "ARG": "a=b"}}
     assert client.request("/api/mcp", {"name": "bad", "command_line": '"unterminated'})[0] == 400
     config = {"provider": "openai-chat", "api_base": "https://gateway.example/v1", "api_key_env": "CUSTOM_API_KEY",
-              "request_extra": {"temperature": 0.1}, "bash_timeout_s": 30}
+              "request_extra": {"temperature": 0.1}, "shell_timeout_s": 30}
     assert post(client, "advanced", values=config)[0] == 200
     assert get(client, "advanced")[1]["values"]["request_extra"] == {"temperature": 0.1}
     for value in ("http://remote.example/v1", "https://user:password@example.com", "file:///tmp/api"):
@@ -474,7 +474,7 @@ def test_missing_git_bash_leaves_conversation_idle(client, monkeypatch):
     controller = client.hub.controller(create(client))
     with monkeypatch.context() as m:
         m.setattr(workbench.osutil, 'WINDOWS', True)
-        m.setattr(workbench.osutil, 'find_bash', lambda: None)
+        m.setattr(workbench.osutil, 'find_shell', lambda: None)
         with pytest.raises(ControlError, match='Git for Windows'):
             controller.send('hello')
     assert not controller.busy and not controller.asked() and not controller.agent.meta['model_calls']

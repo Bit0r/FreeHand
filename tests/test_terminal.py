@@ -143,8 +143,8 @@ def test_a_failed_command_shows_the_end_of_its_output_and_a_long_one_says_how_to
     r.user("build it")
     output = "\n".join(f"step {i}" for i in range(30)) + "\nerror: linker failed"
     for n in range(5):
-        r("tool_start", {"name": "bash", "args": {"command": f"make target{n}"}})
-        r("tool_end", {"name": "bash", "args": {"command": f"make target{n}"},
+        r("tool_start", {"name": "shell", "args": {"command": f"make target{n}"}})
+        r("tool_end", {"name": "shell", "args": {"command": f"make target{n}"},
                        "result": (output if n == 0 else "") + "\n[exit 2, 3.0s]" if n < 4 else "fine\n[exit 0, 0.1s]"})
     r.close_turn(Text("done"))
     lines = buf.getvalue().splitlines()
@@ -163,8 +163,8 @@ def test_long_lines_wrap_beside_the_thread_in_a_narrow_terminal():
     long = "\n".join(f"line {i}" for i in range(20))
     for cmd in ("rg -n one src", "cat a.txt", "ls -la", "python3 very_long_script_name.py --with --many --flags",
                 "make one", "make two", "make three"):
-        r("tool_start", {"name": "bash", "args": {"command": cmd}})
-        r("tool_end", {"name": "bash", "args": {"command": cmd},
+        r("tool_start", {"name": "shell", "args": {"command": cmd}})
+        r("tool_end", {"name": "shell", "args": {"command": cmd},
                        "result": (long + "\n[exit 1, 0.1s]") if cmd[0] in "pm" else "fine\n[exit 0, 0.1s]"})
     r.notice("The context is 91% full. The model sees this too and can trim its transcript.", "warn")
     r.close_turn(Text("The conversation no longer fits: too many tokens. /context opens the transcript."))
@@ -215,13 +215,13 @@ def test_the_activity_line_names_the_running_command_and_times_it(tmp_path, monk
     app = ui.Interactive(session.create(tmp_path, interactive=True), tmp_path, pt_output=DummyOutput(),
                          console=Console(file=io.StringIO(), width=60))
     app.turn_t0 = time.time() - 75
-    app.renderer.tool, app.renderer.phase_t0 = ("bash", {"command": "pytest -q tests\necho done"}), time.time() - 8
+    app.renderer.tool, app.renderer.phase_t0 = ("shell", {"command": "pytest -q tests\necho done"}), time.time() - 8
     app.queued = ["also look at the docs"]
     lines = plain(app.activity()).split("\n")
     assert lines[0] == " ● Running…  1m 15s · esc to interrupt"
     assert lines[1] == " │  $ pytest -q tests · 8s"                                   # which command, for how long
     assert lines[2] == " │  ↳ also look at the docs · at the next step"
-    app.renderer.tool = ("bash", {"command": "python3 " + "x" * 200})
+    app.renderer.tool = ("shell", {"command": "python3 " + "x" * 200})
     assert all(get_cwidth(line) <= 60 for line in plain(app.activity()).split("\n"))
     app.renderer.tool, app.renderer.title, app.queued = None, "Clarifying the task", []
     app.renderer.stream_chars = 4800
@@ -663,7 +663,7 @@ def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):
     work.mkdir()
     (work / "main.py").write_text("print('hi')\nprint('bye')\n")
     (work / "old.txt").write_text("old\n")
-    srv = FakeResponses([[call("bash", 1, command="printf \"print('hello')\\nprint('bye')\\n\" > main.py; "
+    srv = FakeResponses([[call("shell", 1, command="printf \"print('hello')\\nprint('bye')\\n\" > main.py; "
                                                   "echo notes > notes.md; rm old.txt")], [say("Changed.")]])
     try:
         session.save_setting("api_base", srv.url)
@@ -693,7 +693,7 @@ def test_diff_shows_what_the_files_changed_since_the_last_message(tmp_path):
 def test_copy_puts_the_models_last_reply_on_the_clipboard(tmp_path, monkeypatch):
     copied = []
     monkeypatch.setattr(tui, "copy_to_clipboard", lambda text, output: copied.append(text))   # not the real one
-    srv = FakeResponses([[say("Let me look."), call("bash", 1, command="echo hi")], [say("The **answer** is 42.")]])
+    srv = FakeResponses([[say("Let me look."), call("shell", 1, command="echo hi")], [say("The **answer** is 42.")]])
     try:
         session.save_setting("api_base", srv.url)
         drv = Driver(session.create(tmp_path, interactive=True), tmp_path)

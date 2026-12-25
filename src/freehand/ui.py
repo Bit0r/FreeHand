@@ -1,7 +1,7 @@
 """Interactive terminal session and the activity display shared with headless runs.
 
 The display is an observer on the runtime: it never changes what the model sees. What happened scrolls up as items:
-your messages (`> …`), the model's replies (`● …`, rendered Markdown), each tool call as `● Bash(…)` with its output
+your messages (`> …`), the model's replies (`● …`, rendered Markdown), each tool call as `● Shell(…)` with its output
 under `⎿`, edits as coloured diffs, and the model's context edits. Interactively, the input area at the bottom
 (tui.InputArea) shows what the model is doing right now; Esc or Ctrl-C stops the turn and Ctrl-D quits.
 """
@@ -476,8 +476,8 @@ def paste_lines(data: str) -> int:
 STOPPED = "[stopped]"     # the result of a command the person stopped with Esc, which never sent one
 
 
-def bash_parts(result: str) -> tuple[str, bool, str]:
-    """A bash result as (output, succeeded, status such as "2.0s" or "exit 1 · 2.0s")."""
+def shell_parts(result: str) -> tuple[str, bool, str]:
+    """A shell result as (output, succeeded, status such as "2.0s" or "exit 1 · 2.0s")."""
     body, _, tail = result.rpartition("\n")
     if not tail.startswith("["):
         body, tail = result, ""
@@ -675,7 +675,7 @@ class Renderer:
         why; a call nothing has come back for yet says it waits for the server (no model thinks without a byte)."""
         if self.tool and self.tool[0] == "request_user_input":
             return "Asking a question"
-        if self.tool and self.tool[0] == "bash":
+        if self.tool and self.tool[0] == "shell":
             return "Running"
         if self.retrying:
             left = math.ceil(self.retry_until - time.time())
@@ -1015,7 +1015,7 @@ class Renderer:
     def header_parts(self, name: str, args: dict[str, Any], room: int) -> list[tuple[str, str]]:
         """A tool call as (style, text) pieces that fit in *room* cells: $ and the command (its first line, cut
         where the room ends), or the tool's name and arguments."""
-        if name == "bash":
+        if name == "shell":
             lines = clean(args.get("command", "")).strip().splitlines() or [""]
             notes = []
             if len(lines) > 1:
@@ -1051,7 +1051,7 @@ class Renderer:
         if name == "request_user_input":
             self.end_group()
             return
-        if self.live and name == "bash":
+        if self.live and name == "shell":
             g = self.group
             if g is None:
                 self.gap("tool")
@@ -1067,7 +1067,7 @@ class Renderer:
             return
         self.gap("tool")
         self.c.print(Deferred(lambda: self.header(name, args)))
-        if name == "bash":
+        if name == "shell":
             self.spinner.start("running")
 
     def tool_end(self, name: str, args: dict[str, Any], result: str) -> None:
@@ -1079,17 +1079,17 @@ class Renderer:
             if status != "Asked":
                 self.notice(detail, "dim" if status else "err")
             return
-        if name == "bash" and self.live and self.group:
+        if name == "shell" and self.live and self.group:
             g = self.group
             running = [c for c in g.calls if c["result"] is None]
             if running:
                 running[0]["result"] = result
-            body, ok, status = bash_parts(result)
+            body, ok, status = shell_parts(result)
             self.last_output = (Deferred(lambda: self.header(name, args, Text(status, style="dim" if ok else "err"))),
                                 result)
             g.block.changed()
-        elif name == "bash":
-            body, ok, status = bash_parts(result)
+        elif name == "shell":
+            body, ok, status = shell_parts(result)
             head = Deferred(lambda: self.header(name, args, Text(status, style="dim" if ok else "err")))
             if self.live:
                 self.gap("tool")
@@ -1119,7 +1119,7 @@ class Renderer:
         commands = [c["command"] for c in g.calls]
         running = bool(g.calls) and g.calls[-1]["result"] is None
         line = summary_text(commands, active=running)
-        failed = [c for c in g.calls if c["result"] not in (None, STOPPED) and not bash_parts(c["result"])[1]]
+        failed = [c for c in g.calls if c["result"] not in (None, STOPPED) and not shell_parts(c["result"])[1]]
         if not running:
             line.stylize("dim")
         if failed:
@@ -1141,8 +1141,8 @@ class Renderer:
     def failure(self, c: dict[str, Any]) -> Text:
         """A failed command under its run's summary: the command, how it ended, and the end of its output, which is
         where the reason usually is."""
-        body, _, status = bash_parts(c["result"])
-        t = self.header("bash", c["args"], Text(status, style="err"), lead=PIPE + "    ")
+        body, _, status = shell_parts(c["result"])
+        t = self.header("shell", c["args"], Text(status, style="err"), lead=PIPE + "    ")
         hint = "" if not self.live else " (ctrl+o for all of it)" if self.c.width >= 56 else " (ctrl+o)"
         for line in tail_lines(body, FAILED_LINES, hint):
             t.append("\n")
@@ -1160,11 +1160,11 @@ class Renderer:
                 t.append(PIPE, style="rule")
                 t.append("\n")
             if c["result"] is None:
-                t.append_text(self.header("bash", c["args"], Text("running", style="accent")))
+                t.append_text(self.header("shell", c["args"], Text("running", style="accent")))
                 body, ok = (self.output_so_far() if c is g.calls[-1] else ""), True
             else:
-                body, ok, status = bash_parts(c["result"])
-                t.append_text(self.header("bash", c["args"], Text(status, style="dim" if ok else "err")))
+                body, ok, status = shell_parts(c["result"])
+                t.append_text(self.header("shell", c["args"], Text(status, style="dim" if ok else "err")))
             for line in str(c["args"].get("command", "")).strip().splitlines()[1:]:
                 t.append("\n")
                 t.append(PIPE + "  ", style="rule")
@@ -1268,19 +1268,19 @@ class Renderer:
             self.close_turn(Text(f"{entry['status']}: {entry.get('summary') or ''}".rstrip(": "), style="err"))
         elif k == "request_user_input" and entry.get("result"):
             self.tool_end(k, entry["args"], entry["result"]["result"])
-        elif k == "bash" and entry.get("stopped") and not entry.get("result") and "_truncated" not in entry["args"]:
-            self.tool_start("bash", entry["args"])          # stopped with Esc: "Ran … · stopped", as it read live
-            self.tool_end("bash", entry["args"], STOPPED)
-        elif k == "bash" and entry.get("result") and "_truncated" not in entry["args"]:
+        elif k == "shell" and entry.get("stopped") and not entry.get("result") and "_truncated" not in entry["args"]:
+            self.tool_start("shell", entry["args"])          # stopped with Esc: "Ran … · stopped", as it read live
+            self.tool_end("shell", entry["args"], STOPPED)
+        elif k == "shell" and entry.get("result") and "_truncated" not in entry["args"]:
             # as it looked live: the call, its status, and the head and tail of the output
             r = entry["result"]
             tail = (f"[killed after {r.get('duration_s')}s timeout]" if r.get("killed")
                     else f"[exit {r.get('exit_code')}, {float(r.get('duration_s') or 0):.1f}s]")
-            self.tool_start("bash", entry["args"])
-            self.tool_end("bash", entry["args"], export.bash_output(entry).rstrip("\n") + "\n" + tail)
-        elif k in ("bash", "apply_patch", "view_image"):
+            self.tool_start("shell", entry["args"])
+            self.tool_end("shell", entry["args"], export.shell_output(entry).rstrip("\n") + "\n" + tail)
+        elif k in ("shell", "apply_patch", "view_image"):
             r = entry.get("result") or {}
-            ok = (r.get("exit_code") == 0 and not r.get("killed")) if k == "bash" else r.get("ok", True) is not False
+            ok = (r.get("exit_code") == 0 and not r.get("killed")) if k == "shell" else r.get("ok", True) is not False
             self.gap("tool")
             args = entry["args"] if "_truncated" not in entry["args"] else {"command": entry["args"]["_truncated"]}
             self.c.print(Deferred(lambda: self.header(k, args, None if ok and r else Text("failed", style="err"))))
@@ -1498,7 +1498,7 @@ class Interactive:
         out += shimmer(doing if doing.endswith("…") else doing + "…", now, p, r.theme)
         out.append(("class:dim", tail))
         tool, started = r.tool, r.phase_t0
-        if tool and tool[0] == "bash":
+        if tool and tool[0] == "shell":
             clock = " · " + tui.duration(now - started)
             first = (str(tool[1].get("command", "")).strip().splitlines() or [""])[0]
             out += [("class:rule", "\n" + PIPE + "  "), ("class:shell", "$ "),
@@ -3001,7 +3001,7 @@ class Interactive:
     # ---- /mcp, /diff, /copy ---------------------------------------------------------------------------------------- #
     def mcp(self, arg: str = "") -> None:
         """The person's MCP servers; one of them, asked for its tools. Looking only: the model reaches a server from
-        bash, and servers are added and removed with `freehand mcp`."""
+        shell, and servers are added and removed with `freehand mcp`."""
         from freehand import mcp
         known = mcp.servers(session.load_settings())
         if not known:
@@ -3014,7 +3014,7 @@ class Interactive:
             return
         if not arg:
             pick = self.select("MCP servers", [(n, mcp.describe(known[n])) for n in names],
-                               subtitle="Enter asks a server for its tools. The model reaches them from bash "
+                               subtitle="Enter asks a server for its tools. The model reaches them from shell "
                                         "(freehand mcp tools, freehand mcp call).")
             if pick is None:
                 return

@@ -36,7 +36,7 @@ def test_requests_are_rebuilt_exactly_failures_kept_and_edits_name_what_they_cut
                 return send_json(self, 503, {"error": {"message": "overloaded, try again"}})
             if k in (2, 3):                                    # look around, then cut the transcript to its first item
                 cmd = "echo hello" if k == 2 else edit + shlex.quote((h / "transcript.json").as_posix())
-                out = [{"type": "function_call", "id": f"fc{k}", "call_id": f"c{k}", "name": "bash",
+                out = [{"type": "function_call", "id": f"fc{k}", "call_id": f"c{k}", "name": "shell",
                         "arguments": json.dumps({"command": cmd})}]
             else:
                 out = [say("done " + "很长" * 3000)]
@@ -72,7 +72,7 @@ def test_the_trace_command_lists_rebuilds_and_verifies(tmp_path, monkeypatch, ca
     from freehand import cli, session
     from freehand.runtime.agent import Agent
     from fakes import FakeResponses, call
-    srv = FakeResponses([[call("bash", 1, command="echo hi")], [say("ok")]])
+    srv = FakeResponses([[call("shell", 1, command="echo hi")], [say("ok")]])
     try:
         session.save_setting("api_base", srv.url)
         d = session.create(tmp_path, interactive=True)
